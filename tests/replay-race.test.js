@@ -1,0 +1,77 @@
+// Run the real browser's replay request handlers with a deterministic mocked
+// market provider. It can deliver results after cancellation, reproducing race
+// conditions without requiring market API credentials or internet access.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+import {normalize,replayIndexAtTime} from '../engine.js';
+import {duration} from '../market.js';
+
+const code=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+const chunk=(from,to)=>code.slice(code.indexOf(from),code.indexOf(to,code.indexOf(from)));
+const handlers=chunk('let replayRequest=null;','function replaySheet()')+
+ chunk('function stopReplay(reload=true)','function replayStartMenu()')+
+ chunk('async function replayAtTime(t)','function replaySpeedSheet()')+
+ chunk('async function loadReplayHistory()','function replayTradingSheet()');
+const bar=(time,price)=>({time,open:price,high:price,low:price,close:price,volume:1});
+const result=(bars,interval='15m')=>({bars,interval,kind:'exchange',source:'Test only'});
+const start=1700000000;
+const btc=[bar(start,100),bar(start+900,101),bar(start+1800,102)];
+const oldBtc=[bar(start-1800,97),bar(start-900,99)];
+const eth=[bar(start,10),bar(start+900,11),bar(start+1800,12)];
+const clone=structuredClone;
+function harness(){
+ const calls=[],toasts=[],saved=[],activations=[],nodes=new Map(),state={symbol:'CB:BTC-USD',interval:'15m'};
+ let ctx;
+ const node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false});return nodes.get(id)};
+ const scope={AbortController,Date,Math,Number,state,selected:()=>({id:state.symbol}),apiKey:'',fetchToken:1,replay:{index:1,initialIndex:0,playing:false},replayPicking:false,replayTrade:{history:[]},replayInitialIndex:0,replayPointer:null,currentBars:clone(btc),feedInfo:result(clone(btc)),imported:{},normalize,replayIndexAtTime,duration,toast:m=>toasts.push(m),pauseReplay:()=>{},renderChart:()=>{},updateReplay:()=>{},renderMobileIntervals:()=>{},document:{body:{classList:{remove(){}}}},$:node,loadChart:()=>{},closeSheet:()=>vm.runInContext('cancelReplayRequest()',ctx),startReplaySelection:()=>{},lastReplayable:()=>scope.currentBars.length-1,save:()=>{},
+  activateReplay:(index,options)=>{activations.push({index,options});scope.replay={index,initialIndex:index,playing:false};vm.runInContext('cancelReplayRequest()',ctx)},
+  saveReplaySession:()=>{saved.push(scope.currentBars[scope.replay.index].close);scope.replayTrade.history=[]},
+  candleData:(asset,interval,key,signal,opts)=>new Promise((resolve,reject)=>calls.push({asset,interval,signal,opts,resolve,reject}))
+ };
+ ctx=vm.createContext(scope);vm.runInContext(handlers,ctx);
+ return {scope,calls,toasts,saved,activations,run:s=>vm.runInContext(s,ctx)};
+}
+test('older BTC request cannot merge into ETH after symbol switch, even if cancelled fetch resolves',async()=>{
+ const h=harness(),p=h.run('loadReplayHistory()');assert.equal(h.calls.length,1);
+ h.run('stopReplay(false)');h.scope.state.symbol='CB:ETH-USD';h.scope.fetchToken++;h.scope.currentBars=clone(eth);h.scope.feedInfo=result(clone(eth));
+ assert.equal(h.calls[0].signal.aborted,true);
+ h.calls[0].resolve(result(oldBtc));await p;
+ assert.deepEqual(h.scope.currentBars,eth);assert.equal(h.activations.length,0);assert.ok(!h.toasts.some(t=>t.includes('extended')));
+});
+test('date requests delivered out of order only activate latest date',async()=>{
+ const h=harness(),p=h.run('replayAtTime('+ (start-1800)+')'),q=h.run('replayAtTime('+ (start-3600)+')');
+ assert.equal(h.calls[0].signal.aborted,true);
+ const latest=[bar(start-4500,70),bar(start-3600,71),bar(start-2700,72)];
+ h.calls[1].resolve(result(latest));await q;
+ h.calls[0].resolve(result([...oldBtc,btc[0]]));await p;
+ assert.deepEqual(h.scope.currentBars,latest);assert.equal(h.activations.length,1);assert.equal(h.scope.replay.index,1);
+});
+test('interval request cancelled by exit cannot reactivate replay',async()=>{
+ const h=harness(),p=h.run("switchReplayInterval('5m')");
+ h.run('stopReplay(false)');assert.equal(h.calls[0].signal.aborted,true);
+ h.calls[0].resolve(result([bar(start,90),bar(start+300,91),bar(start+600,92)],'5m'));await p;
+ assert.equal(h.scope.replay,null);assert.equal(h.scope.state.interval,'15m');assert.deepEqual(h.scope.currentBars,btc);
+});
+test('a newer interval switch supersedes an older one',async()=>{
+ const h=harness(),p=h.run("switchReplayInterval('5m')"),q=h.run("switchReplayInterval('1m')");
+ assert.equal(h.calls[0].signal.aborted,true);
+ const latest=[bar(start+1200,91),bar(start+1740,92),bar(start+1800,93)];
+ h.calls[1].resolve(result(latest,'1m'));await q;
+ h.calls[0].resolve(result([bar(start,30),bar(start+300,31),bar(start+1800,32)],'5m'));await p;
+ assert.equal(h.scope.state.interval,'1m');assert.deepEqual(h.scope.currentBars,latest);assert.equal(h.activations.length,1);assert.equal(h.scope.replay.index,1);
+});
+test('a successful history merge preserves both replay start and currently revealed bar',async()=>{
+ const h=harness(),p=h.run('loadReplayHistory()');h.calls[0].resolve(result(oldBtc));await p;
+ assert.deepEqual(h.scope.currentBars,[...oldBtc,...btc]);assert.equal(h.scope.replay.index,3);assert.equal(h.scope.replay.initialIndex,2);
+});
+test('successful date jump records old session against old candle series before replacing it',async()=>{
+ const h=harness();h.scope.replayTrade.history=[{time:start}];
+ const p=h.run('replayAtTime('+(start-1800)+')');h.calls[0].resolve(result([...oldBtc,btc[0]]));await p;
+ assert.deepEqual(h.saved,[101]);assert.equal(h.scope.replay.index,0);assert.equal(h.activations.length,1);
+});
+test('stale rejected request does not present an error in the new context',async()=>{
+ const h=harness(),p=h.run('loadReplayHistory()');h.run('stopReplay(false)');h.calls[0].reject(Error('Stale response'));await p;
+ assert.ok(!h.toasts.includes('Stale response'));
+});
