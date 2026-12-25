@@ -1,4 +1,4 @@
-import {normalize,aggregate} from './engine.js';
+import {normalize,aggregate} from './engine.js?v=3';
 export const INTERVALS={'1m':60,'2m':120,'3m':180,'5m':300,'10m':600,'15m':900,'30m':1800,'45m':2700,'1h':3600,'2h':7200,'3h':10800,'4h':14400,'6h':21600,'8h':28800,'12h':43200,'1D':86400,'1W':604800,'1M':2592000};
 const coin=(id,name,icon,color)=>({id:'CB:'+id,symbol:id.replace('-','/'),name,category:'Crypto',exchange:'Coinbase',product:id,icon,color});
 const fx=(symbol,name,icon,color)=>({id:'TD:'+symbol,symbol,name,category:'Forex',exchange:'Twelve Data',query:symbol,icon,color});
@@ -10,16 +10,16 @@ export const catalog=[
  ...[['AAPL','Apple Inc.','A'],['MSFT','Microsoft Corporation','M'],['NVDA','NVIDIA Corporation','N'],['TSLA','Tesla Inc.','T'],['AMZN','Amazon.com Inc.','A'],['META','Meta Platforms Inc.','M'],['GOOGL','Alphabet Inc.','G'],['NFLX','Netflix Inc.','N'],['JPM','JPMorgan Chase','J'],['AMD','Advanced Micro Devices','A'],['COIN','Coinbase Global','C'],['PLTR','Palantir Technologies','P']].map(([s,n,i])=>other(s,n,'Stocks',i,'#a7bfe8')),
  ...[['SPY','SPDR S&P 500 ETF'],['QQQ','Invesco QQQ Trust'],['DIA','SPDR Dow Jones ETF'],['GLD','SPDR Gold Shares'],['IWM','iShares Russell 2000 ETF']].map(([s,n])=>other(s,n,'Funds',s[0],'#c2b4f1')),
  ...[['SPX','S&P 500 Index'],['NDX','Nasdaq 100 Index'],['DJI','Dow Jones Industrial Average'],['VIX','Cboe Volatility Index'],['DXY','US Dollar Index']].map(([s,n])=>other(s,n,'Indices',s[0],'#97d5e1'))];
-export const defaultWatch=['CB:BTC-USD','TD:XAG/USD','TD:USD/NGN','TD:XAU/USD','CB:ETH-USD','CB:SOL-USD'];
+export const defaultWatch=['CB:BTC-USD','TD:XAG/USD','TD:USD/NGN','TD:XAU/USD'];
 function timeoutSignal(signal,ms=15000){if(typeof AbortSignal.any==='function')return AbortSignal.any([AbortSignal.timeout(ms),...(signal?[signal]:[])]);return signal||AbortSignal.timeout(ms)}
 async function get(url,signal){const r=await fetch(url,{mode:'cors',signal:timeoutSignal(signal),cache:'no-store'});if(!r.ok)throw Error('Market provider returned '+r.status+'.');return r.json()}
 function duration(interval){if(INTERVALS[interval])return INTERVALS[interval];let m=String(interval).match(/^(\d+)(m|h|D|W)$/);if(!m)return 0;const value=+m[1]*({m:60,h:3600,D:86400,W:604800}[m[2]]);return Number.isFinite(value)&&value>=60&&value<=2678400?value:0}
 export {duration};
 function coinBaseGranularity(sec){const allowed=[60,300,900,3600,21600,86400];return allowed.filter(x=>x<=sec&&sec%x===0).at(-1)||60}
-export async function candleData(asset,interval,key,signal,{pages=2}={}){
+export async function candleData(asset,interval,key,signal,{pages=2,endTime=null}={}){
  const sec=duration(interval);if(!sec)throw Error('Unsupported interval.');
  if(asset.id.startsWith('CB:')){
-  const base=coinBaseGranularity(sec);let result=[],end=Math.floor(Date.now()/1000);
+  const base=coinBaseGranularity(sec);let result=[],end=Math.floor(endTime&&Number.isFinite(endTime)?Math.min(endTime,Date.now()/1000):Date.now()/1000);
   for(let j=0;j<pages;j++){
    const start=end-base*299;
    const q=new URLSearchParams({granularity:base,start:new Date(start*1000).toISOString(),end:new Date(end*1000).toISOString()});
@@ -33,7 +33,7 @@ export async function candleData(asset,interval,key,signal,{pages=2}={}){
   const supported={'1m':'1min','5m':'5min','15m':'15min','30m':'30min','45m':'45min','1h':'1h','2h':'2h','4h':'4h','1D':'1day','1W':'1week','1M':'1month'};
   const fallback=Object.keys(supported).filter(k=>duration(k)<=sec&&sec%duration(k)===0).sort((a,b)=>duration(b)-duration(a))[0];
   const gran=supported[interval]||supported[fallback];if(!gran)throw Error('This interval is not covered by the provider.');
-  const query=new URLSearchParams({symbol:asset.query||asset.symbol,interval:gran,outputsize:'1000',timezone:'UTC',apikey:key});
+  const query=new URLSearchParams({symbol:asset.query||asset.symbol,interval:gran,outputsize:'1000',timezone:'UTC',apikey:key});if(endTime&&Number.isFinite(endTime))query.set('end_date',new Date(endTime*1000).toISOString().replace('T',' ').slice(0,19));
   const r=await get('https://api.twelvedata.com/time_series?'+query,signal);
   if(r.status==='error'||!Array.isArray(r.values))throw Error(r.message?'Twelve Data: '+String(r.message).replaceAll(key,'[key]').slice(0,240):'Unable to retrieve this market.');
   let rows=r.values.map(b=>({time:Date.parse(b.datetime.replace(' ','T')+(b.datetime.length>10?'Z':'T00:00:00Z'))/1000,open:b.open,high:b.high,low:b.low,close:b.close,volume:b.volume}));

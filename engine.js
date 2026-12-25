@@ -72,3 +72,9 @@ export function prepareImportedCandles(input,requestedSeconds=null,requestedLabe
  if(!complete.length)return raw('There are no complete aligned '+(requestedLabel||requestedSeconds+'s')+' candles. Showing original candles.');
  return {bars:complete,seconds:requestedSeconds,label:requestedLabel||requestedSeconds+'s',cadence,raw:false,reason:complete.length<buckets.size?'Skipped '+(buckets.size-complete.length)+' incomplete or gapped aggregate bucket(s).':''};
 }
+
+// Visibility and progression helpers used by the manual replay chart.
+// The current cutoff is the only data boundary. No later bars are returned.
+export function replayVisible(bars,index){if(!Number.isInteger(index)||index<0)return [];return bars.slice(0,Math.min(bars.length,index+1))}
+export function replayForward(index,stride,last){if(!Number.isInteger(index)||!Number.isInteger(stride)||stride<1||!Number.isInteger(last)||index<0||last<index)return index;return Math.min(last,index+stride)}
+export function replayIndexAtTime(bars,time,interval=0){if(!Number.isFinite(time)||!Number.isFinite(interval)||interval<0)return -1;return bars.findLastIndex(b=>b.time+interval<=time)}

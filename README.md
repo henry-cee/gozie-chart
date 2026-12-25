@@ -1,9 +1,9 @@
 # GOZIE CHART
 **made by Gozie**
  
-A responsive, installable, local-first financial charting and analysis PWA. Original GOZIE CHART visual identity and a familiar mobile chart/analysis-hub workflow, informed by the supplied references. No user account, community feed, news, or server-side profile.
+A responsive, installable, local-first financial charting and analysis PWA. Original GOZIE CHART brand with the familiar neutral-dark charting layout, floating favorites, watchlist pills, and compact mobile analysis sheets from the supplied references. No user account, community feed, news, or server-side profile.
  
-## First functional release (0.1)
+## Mobile workspace and manual Bar Replay (0.2)
  
 - Full-window chart workspace, mobile bottom navigation and bottom sheets, desktop drawing rail and watchlist panel, dark/light themes, splash screen and installable PWA.
 - **Real data**: Coinbase Exchange public crypto historical candles, quote snapshots and ticker stream; Twelve Data adapter for an authorized personal API key, including forex, gold, silver, stocks, ETFs, indices and other symbols your plan covers. No fabricated candles or prices. Provider coverage and licensing are not identical to TradingView. Forex/metals and other provider-only instruments require a key. Exchange quotes may vary from broker quotes. Imported OHLCV CSV is labeled historical. Its original candle-open interval is inferred from the timestamps; unsupported finer intervals are blocked, and coarser aggregation excludes partial or gapped buckets. Irregular/unknown cadence remains explicitly labeled raw.
@@ -12,7 +12,7 @@ A responsive, installable, local-first financial charting and analysis PWA. Orig
 - Common technical studies (SMA, EMA, WMA, Bollinger Bands, VWAP, Donchian, RSI, MACD, Stochastic, ATR, ROC, Momentum, Volume), customizable periods and colors, indicator template bundles, comparison pane, layouts, date range shortcuts.
 - Watchlist creation, additions/removals, categorized search, public Coinbase product directory and authorized Twelve Data symbol search, quote-based local screener and heatmap, symbol details and current technicals.
 - Browser-local price alerts while the app remains running, no background delivery promise.
-- Replay with playback and step controls; **strategy tester** with EMA/SMA crossover and RSI recovery strategies, date window, allocated capital, commission, slippage, optional stop/target, equity curve, net P&L, returns, drawdown, win rate, profit factor, exposure, trade list and CSV export.
+- **Manual Bar Replay**: click or tap a historical starting candle, select a date/time or first/random bar; hide all future candles and advance one loaded bar at a time using play/pause, speed (0.1–10x), forward, larger step intervals and jump to live. For crypto, fetch older Coinbase history on demand. Switching resolution keeps historical time when available. Replay trading simulates long/short market fills at the currently revealed close with configurable cash and fees, separate from paper trading. Historical trades never use live quotes. The separate **strategy tester** with EMA/SMA crossover and RSI recovery strategies, date window, allocated capital, commission, slippage, optional stop/target, equity curve, net P&L, returns, drawdown, win rate, profit factor, exposure, trade list and CSV export.
 - Simulated long-only paper account, positions, trade history and reset, using fresh Coinbase exchange quotes only; no real broker orders.
 - CSV candle export/import, local workspace backup and restore, no API key in backup. Offline application shell and last eight historical candle caches (subject to browser storage limits).
  
@@ -38,3 +38,5 @@ The owner-approved GitHub Pages workflow validates and publishes main at https:/
  
 ## Remaining towards complete feature parity
 This is a functional initial release, **not full TradingView parity**. The following remain deliberately unclaimed: universal market coverage and identical real-time exchange feeds; complete tick/second/range data; Renko, Kagi, point-and-figure, line-break, market profile and footprint precision; all technical studies, all drawing variants and editing handles; unlimited multi-chart independent layouts; server-side notifications; script editor and general strategy language (Pine Script equivalent); advanced/custom portfolio strategies, short positions, leverage and options/futures-specific simulator, detailed fees/fill models, multi-symbol/deep backtesting and arbitrary historical ranges; economic-calendar and comprehensive fundamentals data; global streaming stock and FX entitlements; real broker integrations with secure server-side authorization. Native account-free PWA supports the existing local-first requirement; broker connectivity and push alerts would require appropriate services. News and community are intentionally excluded.
+
+Replay workflow reference: https://www.tradingview.com/support/solutions/43000474024-how-do-i-turn-bar-replay-on/ and https://www.tradingview.com/support/solutions/43000712747-bar-replay-how-and-why-to-test-a-strategy-in-the-past/ . The replay uses actual provider or imported OHLCV and not tick-level reconstruction.

@@ -34,3 +34,17 @@ test('gaps within an aggregate bucket are not passed off as a complete candle',(
  const r=prepareImportedCandles(rows,3600,'1h');
  assert.equal(r.cadence.gaps,true);assert.deepEqual(r.bars.map(x=>x.time),[7200]);assert.match(r.reason,/Skipped 1/);
 });
+import {replayVisible,replayForward,replayIndexAtTime} from '../engine.js';
+test('manual replay hides all future bars and reveals exactly one on single-step',()=>{
+ const rows=[60,120,180,240,300].map((t,i)=>bar(t,10+i));
+ const i=replayIndexAtTime(rows,180);assert.equal(i,2);
+ assert.deepEqual(replayVisible(rows,i).map(x=>x.time),[60,120,180]);
+ const j=replayForward(i,1,4);assert.equal(j,3);
+ assert.deepEqual(replayVisible(rows,j).map(x=>x.time),[60,120,180,240]);
+ assert.equal(replayForward(j,10,4),4);assert.equal(replayForward(4,1,4),4);
+});
+test('replay interval switch requires complete historical candle before cutoff',()=>{
+ const rows=[3600,7200,10800].map(t=>bar(t,10));
+ assert.equal(replayIndexAtTime(rows,10000,3600),0);
+ assert.equal(replayIndexAtTime(rows,7000,3600),-1);
+});
