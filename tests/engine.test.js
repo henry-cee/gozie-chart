@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {normalize,aggregate,sma,ema,rsi,macd,atr,heikin,backtest,csvBars} from '../engine.js';
+const bar=(time,close,open=close,high=Math.max(open,close),low=Math.min(open,close))=>({time,open,high,low,close,volume:2});
+test('normalizes, deduplicates and sorts without accepting malformed OHLC',()=>{assert.deepEqual(normalize([bar(30,3),bar(10,1),bar(10,2),bar(20,7,7,2,1)]).map(b=>[b.time,b.close]),[[10,2],[30,3]])});
+test('aggregates actual OHLCV with open/close in correct time order',()=>{const b=aggregate([bar(120,4,2,5,1),bar(180,8,4,9,3)],120);assert.equal(b.length,1);assert.deepEqual(b[0],{time:120,open:2,high:9,low:1,close:8,volume:4})});
+test('moving averages and indicators do not expose warmup values',()=>{assert.deepEqual(sma([1,2,3,4],3),[null,null,2,3]);assert.deepEqual(ema([1,2,3,4],3),[null,null,2,3]);assert.deepEqual(rsi([1,2,3,4],2),[null,null,100,100]);assert.equal(macd(Array.from({length:40},(_,i)=>i),2,3,2).line.at(-1),.5);assert.equal(atr([bar(1,1,1,2,0),bar(2,2,1,3,1)],2).at(-1),2)});
+test('Heikin Ashi never mutates market bars',()=>{let b=[bar(60,6,2,8,1),bar(120,9,6,10,5)];let copy=structuredClone(b);let h=heikin(b);assert.deepEqual(b,copy);assert.equal(h[0].close,4.25);assert.equal(h[0].open,4)});
+const signal=[10,9,8,7,8,10,12,13,9,8,7,10,12,13].map((c,i)=>bar((i+1)*60,c));
+test('backtest fills at next available candle, not signal candle',()=>{const r=backtest(signal,{strategy:'sma',fast:2,slow:3,capital:1000,fee:0,risk:100,slippage:0});assert.ok(r.trades.length>=1);assert.equal(r.trades[0].entryTime,signal[6].time);assert.equal(r.trades[0].entry,signal[6].open);assert.ok(r.curve.every(x=>Number.isFinite(x.value)));assert.ok(r.maxDD>=0)});
+test('fees and slippage reduce result and invalid input rejected',()=>{const params={strategy:'sma',fast:2,slow:3,capital:1000,risk:100};const no=backtest(signal,{...params,fee:0,slippage:0}),cost=backtest(signal,{...params,fee:1,slippage:1});assert.ok(cost.final<no.final);assert.throws(()=>backtest(signal,{...params,fast:4,slow:2}),/parameters/);assert.throws(()=>backtest(signal,{...params,start:999999}),/No candles/)});
+test('CSV parses UTC, excludes invalid rows and respects optional volume',()=>{const b=csvBars('time,open,high,low,close,volume\n2026-12-01T10:00:00Z,1,3,1,2,4\n2026-12-01T10:15:00Z,2,4,1,3,5\nbad,3,4,1,3,5');assert.equal(b.length,2);assert.equal(b[0].close,2);assert.equal(b[1].volume,5);assert.throws(()=>csvBars('hello,world\n1,2'),/CSV needs/)});

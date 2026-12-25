@@ -1,1 +1,40 @@
-# gozie-chart
+# GOZIE CHART
+**made by Gozie**
+ 
+A responsive, installable, local-first financial charting and analysis PWA. Original GOZIE CHART visual identity and a familiar mobile chart/analysis-hub workflow, informed by the supplied references. No user account, community feed, news, or server-side profile.
+ 
+## First functional release (0.1)
+ 
+- Full-window chart workspace, mobile bottom navigation and bottom sheets, desktop drawing rail and watchlist panel, dark/light themes, splash screen and installable PWA.
+- **Real data**: Coinbase Exchange public crypto historical candles, quote snapshots and ticker stream; Twelve Data adapter for an authorized personal API key, including forex, gold, silver, stocks, ETFs, indices and other symbols your plan covers. No fabricated candles or prices. Provider coverage and licensing are not identical to TradingView. Forex/metals and other provider-only instruments require a key. Exchange quotes may vary from broker quotes. Imported OHLCV CSV is labeled historical.
+- Multiple timeframes and custom minute/hour/day/week aggregation, ten+ time-oriented chart styles, volume, crosshair, zoom and pan, price/time axes, log scale and snapshot.
+- Drawing tools (trendline, horizontal line/ray, vertical, geometric shapes, brush/path, text, Fibonacci, position visualization and measure), magnet, per-symbol local persistence, undo/redo and object tree. Position visualization is illustrative, not an order.
+- Common technical studies (SMA, EMA, WMA, Bollinger Bands, VWAP, Donchian, RSI, MACD, Stochastic, ATR, ROC, Momentum, Volume), customizable periods and colors, indicator template bundles, comparison pane, layouts, date range shortcuts.
+- Watchlist creation, additions/removals, categorized search, public Coinbase product directory and authorized Twelve Data symbol search, quote-based local screener and heatmap, symbol details and current technicals.
+- Browser-local price alerts while the app remains running, no background delivery promise.
+- Replay with playback and step controls; **strategy tester** with EMA/SMA crossover and RSI recovery strategies, date window, allocated capital, commission, slippage, optional stop/target, equity curve, net P&L, returns, drawdown, win rate, profit factor, exposure, trade list and CSV export.
+- Simulated long-only paper account, positions, trade history and reset, using fresh Coinbase exchange quotes only; no real broker orders.
+- CSV candle export/import, local workspace backup and restore, no API key in backup. Offline application shell and last eight historical candle caches (subject to browser storage limits).
+ 
+## Data sources and safety
+This repository is static. It has no API keys or private user data. Each browser connects directly to authorized providers. A personal Twelve Data API key can be entered under **Analysis hub → Data connections**, either session-only or remembered locally. Public redistribution/production use may require additional provider and exchange licenses. Use provider terms; do not rely on public feeds for production redistribution rights.
+ 
+Coinbase public REST: https://docs.cdp.coinbase.com/exchange/reference/exchangerestapi_getproductcandles ; WebSocket: https://docs.cdp.coinbase.com/exchange/docs/websocket-overview. Twelve Data: https://twelvedata.com/docs. The browser-generated candle aggregates and provider-supplied data can have different update frequencies and trading calendars. The app labels cached and imported data and does not guarantee exact parity with TradingView or any broker.
+ 
+Backtesting uses actual loaded untransformed OHLCV. The engine uses confirmed signals at bar close and enters/exits at the next bar open; if same-bar stop and target are crossed, stop takes priority. Fees are charged on each fill; the result is hypothetical. Online incomplete bars are omitted from the test. No claims of execution quality, investment performance, or advice.
+ 
+## Run
+Serve the repository with any static HTTPS server (localhost works for PWA testing).
+ 
+```sh
+npm test
+python3 -m http.server 8080
+```
+ 
+The bundled Lightweight Charts™ v5.4.0 engine is Apache-2.0 licensed; attribution appears on chart and the license is in `vendor/LICENSE`. See https://www.tradingview.com/lightweight-charts/ .
+ 
+## Deployment
+The app is designed for GitHub Pages or any static HTTPS host. Public hosting is a separate step. The included project can be validated with npm test; configure hosting only after approving the deployment.
+ 
+## Remaining towards complete feature parity
+This is a functional initial release, **not full TradingView parity**. The following remain deliberately unclaimed: universal market coverage and identical real-time exchange feeds; complete tick/second/range data; Renko, Kagi, point-and-figure, line-break, market profile and footprint precision; all technical studies, all drawing variants and editing handles; unlimited multi-chart independent layouts; server-side notifications; script editor and general strategy language (Pine Script equivalent); advanced/custom portfolio strategies, short positions, leverage and options/futures-specific simulator, detailed fees/fill models, multi-symbol/deep backtesting and arbitrary historical ranges; economic-calendar and comprehensive fundamentals data; global streaming stock and FX entitlements; real broker integrations with secure server-side authorization. Native account-free PWA supports the existing local-first requirement; broker connectivity and push alerts would require appropriate services. News and community are intentionally excluded.

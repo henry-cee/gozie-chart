@@ -1,0 +1,25 @@
+{
+  "name": "gozie-chart",
+  "version": "0.1.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --check app.js && node --check market.js && node --check engine.js && node --check icons.js && node --test tests/*.test.js",
+    "start": "python3 -m http.server 8080"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/henry-cee/gozie-chart.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/henry-cee/gozie-chart/issues"
+  },
+  "homepage": "https://github.com/henry-cee/gozie-chart#readme",
+  "dependencies": {
+    "lightweight-charts": "^5.4.0"
+  }
+}
