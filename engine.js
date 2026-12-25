@@ -34,3 +34,41 @@ export function backtest(input,{strategy='ema',fast=9,slow=21,capital=10000,risk
  maxDD=Math.max(maxDD,100*(peak-final)/peak);return {capital,final,net:final-capital,returnPct:100*(final/capital-1),maxDD,winRate:trades.length?100*wins.length/trades.length:0,profitFactor:grossLoss?grossProfit/grossLoss:grossProfit?Infinity:0,trades,curve,exposure:curve.length?100*exposure/curve.length:0,openPosition:!!pos};
 }
 export function csvBars(text){const lines=text.replace(/^\uFEFF/,'').trim().split(/\r?\n/);const split=s=>s.split(',').map(x=>x.trim().replace(/^"|"$/g,''));const h=split(lines[0]).map(x=>x.toLowerCase());const idx=h.indexOf('time')>=0?h.indexOf('time'):h.indexOf('date')>=0?h.indexOf('date'):h.indexOf('timestamp');if(idx<0||!['open','high','low','close'].every(x=>h.includes(x)))throw Error('CSV needs time/date, open, high, low, close, and optional volume.');return normalize(lines.slice(1).map(line=>{const c=split(line),raw=c[idx];let time=/^\d+(\.\d+)?$/.test(raw)?Number(raw):Date.parse(raw)/1000;if(time>1e12)time/=1000;const result={time};for(const key of ['open','high','low','close','volume'])result[key]=c[h.indexOf(key)]||0;return result}))}
+
+// CSV timestamps denote candle opens. Infer only an observed, consistent grid;
+// gaps are allowed, but never fabricate bars or label finer data as available.
+export function csvCadence(input) {
+ const bars=normalize(input);
+ if(bars.length<3)return {seconds:null,regular:false,gaps:false,label:'CSV raw (unknown cadence)'};
+ const steps=bars.slice(1).map((b,i)=>b.time-bars[i].time);
+ const seconds=Math.min(...steps);
+ if(!Number.isSafeInteger(seconds)||seconds<=0||steps.some(d=>d%seconds!==0))
+   return {seconds:null,regular:false,gaps:true,label:'CSV raw (irregular cadence)'};
+ const regular=steps.every(d=>d===seconds);
+ const units=[[604800,'W'],[86400,'D'],[3600,'h'],[60,'m'],[1,'s']];
+ const [unit,suffix]=units.find(([u])=>seconds%u===0);
+ return {seconds,regular,gaps:!regular,label:(seconds/unit)+suffix};
+}
+export function prepareImportedCandles(input,requestedSeconds=null,requestedLabel=null){
+ const bars=normalize(input),cadence=csvCadence(bars);
+ const raw=(reason='')=>({bars,seconds:cadence.seconds,label:cadence.label,cadence,reason,raw:true});
+ if(!requestedSeconds)return raw();
+ if(!cadence.seconds)return raw('The CSV has no reliably inferred candle interval. Showing original bars with their actual timestamps.');
+ if(requestedSeconds===cadence.seconds)return {...raw(),label:requestedLabel||cadence.label};
+ if(requestedSeconds<cadence.seconds||requestedSeconds%cadence.seconds!==0)
+   return raw('This interval cannot be derived from the imported source bars. Showing the original '+cadence.label+' candles.');
+ if(bars.some(b=>b.time%cadence.seconds!==0))
+   return raw('The source candles are not aligned to the UTC grid required for safe aggregation. Showing the original candles.');
+ const n=requestedSeconds/cadence.seconds;if(!Number.isSafeInteger(n)||n<2)
+   return raw('Invalid aggregation interval. Showing original candles.');
+ const buckets=new Map();
+ for(const b of bars){const key=Math.floor(b.time/requestedSeconds)*requestedSeconds;if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(b)}
+ const complete=[];
+ for(const [start,group] of buckets){
+  // A partial or gapped bucket is not a complete candle. Do not carry it silently.
+  if(group.length!==n||group.some((bar,i)=>bar.time!==start+i*cadence.seconds))continue;
+  complete.push({time:start,open:group[0].open,high:Math.max(...group.map(b=>b.high)),low:Math.min(...group.map(b=>b.low)),close:group.at(-1).close,volume:group.reduce((sum,b)=>sum+b.volume,0)});
+ }
+ if(!complete.length)return raw('There are no complete aligned '+(requestedLabel||requestedSeconds+'s')+' candles. Showing original candles.');
+ return {bars:complete,seconds:requestedSeconds,label:requestedLabel||requestedSeconds+'s',cadence,raw:false,reason:complete.length<buckets.size?'Skipped '+(buckets.size-complete.length)+' incomplete or gapped aggregate bucket(s).':''};
+}

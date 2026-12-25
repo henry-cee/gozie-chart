@@ -1,4 +1,4 @@
-const CACHE='gozie-chart-shell-v1';
+const CACHE='gozie-chart-shell-v2';
 const ASSETS=['./','./index.html','./styles.css','./app.js','./market.js','./engine.js','./icons.js','./manifest.webmanifest','./vendor/chart.js','./assets/icon.svg','./assets/icon-192.png','./assets/icon-512.png','./assets/icon-maskable.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('gozie-chart-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

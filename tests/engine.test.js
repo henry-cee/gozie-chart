@@ -10,3 +10,27 @@ const signal=[10,9,8,7,8,10,12,13,9,8,7,10,12,13].map((c,i)=>bar((i+1)*60,c));
 test('backtest fills at next available candle, not signal candle',()=>{const r=backtest(signal,{strategy:'sma',fast:2,slow:3,capital:1000,fee:0,risk:100,slippage:0});assert.ok(r.trades.length>=1);assert.equal(r.trades[0].entryTime,signal[6].time);assert.equal(r.trades[0].entry,signal[6].open);assert.ok(r.curve.every(x=>Number.isFinite(x.value)));assert.ok(r.maxDD>=0)});
 test('fees and slippage reduce result and invalid input rejected',()=>{const params={strategy:'sma',fast:2,slow:3,capital:1000,risk:100};const no=backtest(signal,{...params,fee:0,slippage:0}),cost=backtest(signal,{...params,fee:1,slippage:1});assert.ok(cost.final<no.final);assert.throws(()=>backtest(signal,{...params,fast:4,slow:2}),/parameters/);assert.throws(()=>backtest(signal,{...params,start:999999}),/No candles/)});
 test('CSV parses UTC, excludes invalid rows and respects optional volume',()=>{const b=csvBars('time,open,high,low,close,volume\n2026-12-01T10:00:00Z,1,3,1,2,4\n2026-12-01T10:15:00Z,2,4,1,3,5\nbad,3,4,1,3,5');assert.equal(b.length,2);assert.equal(b[0].close,2);assert.equal(b[1].volume,5);assert.throws(()=>csvBars('hello,world\n1,2'),/CSV needs/)});
+
+import {csvCadence,prepareImportedCandles} from '../engine.js';
+test('daily CSV cannot be labeled as 15 minute data',()=>{
+ const daily=Array.from({length:10},(_,i)=>bar(86400*(i+1),100+i));
+ const r=prepareImportedCandles(daily,900,'15m');
+ assert.equal(r.label,'1D');assert.equal(r.seconds,86400);assert.equal(r.bars.length,10);assert.ok(r.reason);assert.equal(r.raw,true);
+});
+test('four aligned 15-minute bars produce one complete 1h bar, partial second hour excluded',()=>{
+ const rows=[3600,4500,5400,6300,7200,8100].map((t,i)=>bar(t,10+i,9+i,11+i,8+i));
+ const r=prepareImportedCandles(rows,3600,'1h');
+ assert.equal(r.label,'1h');assert.equal(r.bars.length,1);assert.deepEqual(r.bars[0],{time:3600,open:9,high:14,low:8,close:13,volume:8});assert.match(r.reason,/Skipped 1/);
+});
+test('reject non-divisible aggregation and irregular/unknown cadence',()=>{
+ const rows=[3600,4500,5400,6300].map(t=>bar(t,10));
+ assert.equal(prepareImportedCandles(rows,1200,'20m').label,'15m');
+ const irregular=[3600,4500,5500,6300].map(t=>bar(t,10));
+ assert.match(csvCadence(irregular).label,/irregular/);assert.equal(prepareImportedCandles(irregular,3600,'1h').bars.length,4);
+ assert.match(csvCadence(rows.slice(0,2)).label,/unknown/);
+});
+test('gaps within an aggregate bucket are not passed off as a complete candle',()=>{
+ const rows=[3600,4500,6300,7200,8100,9000,9900].map(t=>bar(t,10));
+ const r=prepareImportedCandles(rows,3600,'1h');
+ assert.equal(r.cadence.gaps,true);assert.deepEqual(r.bars.map(x=>x.time),[7200]);assert.match(r.reason,/Skipped 1/);
+});
