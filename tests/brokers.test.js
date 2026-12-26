@@ -54,3 +54,22 @@ test('a successful response that does not identify the named broker is rejected'
   await assert.rejects(()=>candleData(a,'1h','test'),/did not confirm the requested broker source/);
  }finally{globalThis.fetch=old}
 });
+
+test('symbol search directly lists independent verified broker rows for exact, partial and named queries',async()=>{
+ const {brokerSearchResults}=await import('../brokers.js');
+ for(const query of ['XAUUSD','XAU/USD','xau','gold','Gold / US Dollar']){
+  const rows=brokerSearchResults(query),gold=rows.filter(x=>x.pair==='XAUUSD');
+  assert.equal(gold.filter(x=>x.kind==='hosted').length,6,query);
+  assert.equal(gold.filter(x=>x.kind==='archive').length,1,query);
+  assert.equal(new Set(gold.map(x=>x.id)).size,7);
+ }
+ const o=brokerSearchResults('OANDA:XAUUSD');assert.deepEqual(o.map(r=>r.id),['VIEW:OANDA:XAUUSD']);
+ assert.deepEqual(brokerSearchResults('Gold FOREX.com').map(r=>r.id),['VIEW:FOREXCOM:XAUUSD']);
+ assert.equal(brokerSearchResults('EUR/USD').filter(r=>r.kind==='hosted').length,6);
+ assert.equal(brokerSearchResults('XAGUSD').filter(r=>r.kind==='hosted').length,6);
+ assert.equal(brokerSearchResults('GBPJPY').filter(r=>r.kind==='hosted').length,0);
+ assert.equal(brokerSearchResults('XAUUSD','Crypto').length,0);
+ assert.equal(brokerSearchResults('XAUUSD','Imported').length,1);
+ assert.equal(brokerSearchResults('BTCUSD').length,0);
+ assert.equal(brokerSearchResults('noSuchSymbolABC').length,0);
+});

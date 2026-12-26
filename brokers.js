@@ -7,6 +7,28 @@ export const LIVE_BROKERS=[['OANDA','OANDA'],['FOREXCOM','FOREX.com'],['PEPPERST
 // Each hosted market below was verified against the actual provider widget.
 const verifiedLivePairs=new Set(['XAUUSD','XAGUSD','EURUSD','GBPUSD','USDJPY','AUDUSD','USDCAD','USDCHF','NZDUSD','EURJPY','EURGBP']);
 export function availableLiveBrokers(pair){return verifiedLivePairs.has(pair)?LIVE_BROKERS:[]}
+// Match compact symbols, slash notation, names and broker-qualified queries.
+const searchKey=value=>String(value??'').toLowerCase().replace(/[^a-z0-9]/g,'');
+export function symbolSearchMatches(query,...fields){
+ const words=String(query??'').toLowerCase().match(/[a-z0-9]+/g)||[],keys=fields.map(searchKey),joined=keys.join('');
+ if(!words.length)return true;
+ const compact=words.join('');
+ return keys.some(k=>k.includes(compact))||joined.includes(compact)||words.every(word=>keys.some(k=>k.includes(word)));
+}
+export function brokerSearchResults(query,category='All'){
+ if(!String(query??'').trim()&&category==='All')return [];
+ const rows=[];
+ for(const [pair,name] of BROKER_PAIRS){
+  const kind=pair.startsWith('XA')?'Commodities':'Forex';
+  if(category!=='All'&&category!==kind&&category!=='Imported')continue;
+  if(category!=='Imported')for(const [broker,label] of availableLiveBrokers(pair)){
+   if(symbolSearchMatches(query,pair,name,label,broker))rows.push({id:'VIEW:'+broker+':'+pair,pair,name,broker,label,category:kind,kind:'hosted'});
+  }
+  if(EXNESS_ARCHIVE_PAIRS.has(pair)&&symbolSearchMatches(query,pair,name,'EXNESS','Exness historical archive'))rows.push({id:brokerAssetId('EXNESS',pair),pair,name,broker:'EXNESS',label:'Exness',category:kind,kind:'archive'});
+ }
+ return rows.sort((a,b)=>Number(searchKey(query)===searchKey(b.pair)||searchKey(query)===searchKey(b.name))-Number(searchKey(query)===searchKey(a.pair)||searchKey(query)===searchKey(a.name)));
+}
+
 export const EXNESS_ARCHIVE_PAIRS=new Set(BROKER_PAIRS.map(([id])=>id).filter(id=>id!=='USDNGN'));
 export const IMPORT_BROKERS=[['EXNESS','Exness'],...LIVE_BROKERS,['FXCM','FXCM'],['DUKASCOPY','Dukascopy'],['OTHER','Other broker']];
 const pairMap=new Map(BROKER_PAIRS);
