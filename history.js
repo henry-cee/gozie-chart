@@ -1,5 +1,5 @@
-import {normalize,csvBars,prepareImportedCandles} from './engine.js?v=14';
-import {marketBucketStart,marketBucketEnd} from './market.js?v=14';
+import {normalize,csvBars,prepareImportedCandles} from './engine.js?v=15';
+import {marketBucketStart,marketBucketEnd} from './market.js?v=15';
 export const HISTORY_TARGET=20000;
 export const HISTORY_FLOOR=Date.UTC(2000,0,1)/1000;
 export const HISTORY_MEMORY_LIMIT=100000;

@@ -1,4 +1,4 @@
-import {normalize,aggregate} from './engine.js?v=14';
+import {normalize,aggregate} from './engine.js?v=15';
 export const INTERVALS={'1m':60,'2m':120,'3m':180,'5m':300,'10m':600,'15m':900,'30m':1800,'45m':2700,'1h':3600,'2h':7200,'3h':10800,'4h':14400,'6h':21600,'8h':28800,'12h':43200,'1D':86400,'1W':604800,'1M':2592000};
 const coin=(id,name,icon,color)=>({id:'CB:'+id,symbol:id.replace('-','/'),name,category:'Crypto',exchange:'Coinbase',product:id,icon,color});
 const fx=(symbol,name,icon,color)=>({id:'TD:'+symbol,symbol,name,category:'Forex',exchange:'Twelve Data',query:symbol,icon,color});
@@ -37,7 +37,23 @@ function aggregateMarket(rows,interval){
 const publicPairs=new Set(['XAUUSD','XAGUSD','USDNGN','EURUSD','GBPUSD','USDJPY','AUDUSD','USDCAD','USDCHF','NZDUSD','EURJPY','GBPJPY','USDZAR','USDGHS']);
 export function publicMarketSymbol(asset){const symbol=String(asset?.query||asset?.symbol||'').replaceAll('/','').toUpperCase();return asset?.id?.startsWith('TD:')&&publicPairs.has(symbol)?symbol:null}
 const publicIntervals={'1m':60,'5m':300,'15m':900,'30m':1800,'1h':3600,'4h':14400,'1d':86400};
-export function expectedFeedKind(asset,key){return asset?.id?.startsWith('CB:')?'exchange':asset?.id?.startsWith('TD:')?(key?'provider':publicMarketSymbol(asset)?'biquote':null):null}
+// A personal plan can allow Gold and EUR/USD while denying Silver. Keep
+// those decisions by symbol and credential for this session only.
+let fallbackCredential=null;const deniedMarkets=new Map();
+export function clearProviderFallbacks(){fallbackCredential=null;deniedMarkets.clear()}
+function denialFor(asset,key){
+ if(!key)return null;
+ if(fallbackCredential!==key){fallbackCredential=key;deniedMarkets.clear()}
+ const denied=deniedMarkets.get(asset.id);if(denied&&denied.until>Date.now())return denied;
+ if(denied)deniedMarkets.delete(asset.id);return null;
+}
+function providerAccessDenied(e){return [401,403].includes(e?.status)||/available starting with|upgrade (?:your|now|to)|subscription plan|not (?:authorized|entitled)|access denied|permission denied|invalid api.?key/i.test(e?.message||'')}
+export function expectedFeedKind(asset,key){
+ if(asset?.id?.startsWith('CB:'))return 'exchange';
+ if(!asset?.id?.startsWith('TD:'))return null;
+ if(publicMarketSymbol(asset)&&(!key||denialFor(asset,key)))return 'biquote';
+ return key?'provider':null;
+}
 async function publicCandles(asset,interval,signal,{endTime=null}={}){
  const symbol=publicMarketSymbol(asset),sec=duration(interval);
  const base=Object.keys(publicIntervals).filter(k=>publicIntervals[k]<=sec&&sec%publicIntervals[k]===0).at(-1);
@@ -58,7 +74,7 @@ export async function publicQuotes(assets,signal){
  const res=await get('https://biquote.io/api/latest?'+q,signal);
  return [...symbols].flatMap(([symbol,a])=>{const x=res[symbol];if(!x||x.symbol!==symbol||!Number.isFinite(+x.mid)||+x.mid<=0)return [];const closed=x.stale===true||x.marketState!=='open';return [[a,{last:+x.mid,change:closed?NaN:+x.dayDiffPercent,open:NaN,high:+x.high,low:+x.low,volume:NaN,time:Date.parse(x.timestamp),source:'biquote · indicative OTC',marketState:x.marketState,stale:closed}]]});
 }
-export async function candleData(asset,interval,key,signal,{pages=2,endTime=null,historySize=1000}={}){
+export async function candleData(asset,interval,key,signal,{pages=2,endTime=null,historySize=1000,allowPublicFallback=true}={}){
  const sec=duration(interval);if(!sec)throw Error('Unsupported interval.');
  if(asset.id.startsWith('CB:')){
   const base=coinBaseGranularity(sec),maxPages=Math.max(1,Math.min(100,Math.trunc(pages)||1)),cap=maxPages*300;
@@ -78,17 +94,26 @@ export async function candleData(asset,interval,key,signal,{pages=2,endTime=null
   return {bars:base===sec?normalize(result):aggregateMarket(result,interval),source:'Coinbase Exchange',kind:'exchange',interval};
  }
  if(asset.id.startsWith('TD:')){
+  const canFallback=allowPublicFallback&&!Number.isFinite(endTime)&&!!publicMarketSymbol(asset),denial=canFallback?denialFor(asset,key):null;
   if(!key&&publicMarketSymbol(asset))return publicCandles(asset,interval,signal,{endTime});
+  if(denial){const r=await publicCandles(asset,interval,signal,{endTime});return {...r,fallbackReason:denial.reason}}
+
   if(!key)throw Error('Connect your own authorized Twelve Data API key in Data connections to access this instrument.');
   const supported={'1m':'1min','5m':'5min','15m':'15min','30m':'30min','45m':'45min','1h':'1h','2h':'2h','4h':'4h','8h':'8h','1D':'1day','1W':'1week','1M':'1month'};
   const fallback=Object.keys(supported).filter(k=>duration(k)<=sec&&sec%duration(k)===0).sort((a,b)=>duration(b)-duration(a))[0];
   const gran=supported[interval]||supported[fallback];if(!gran)throw Error('This interval is not covered by the provider.');
   const query=new URLSearchParams({symbol:asset.query||asset.symbol,interval:gran,outputsize:String(Math.max(1,Math.min(5000,Math.trunc(historySize)||1000))),timezone:'UTC',apikey:key});if(asset.exchange&&asset.exchange!=='Twelve Data')query.set('exchange',asset.exchange);if(endTime&&Number.isFinite(endTime))query.set('end_date',new Date(endTime*1000).toISOString().replace('T',' ').slice(0,19));
-  const r=await get('https://api.twelvedata.com/time_series?'+query,signal);
+  try{const r=await get('https://api.twelvedata.com/time_series?'+query,signal);
   if(r.status==='error'||!Array.isArray(r.values)){const e=Error(r.message?'Twelve Data: '+String(r.message).replaceAll(key,'[key]').slice(0,240):'Unable to retrieve this market.');e.status=Number(r.code)||0;throw e;}
   let rows=r.values.map(b=>({time:Date.parse(b.datetime.replace(' ','T')+(b.datetime.length>10?'Z':'T00:00:00Z'))/1000,open:b.open,high:b.high,low:b.low,close:b.close,volume:b.volume}));
   const normalized=normalize(rows),earliest=normalized[0]?.time;const bars=supported[interval]?normalized:aggregateMarket(normalized,interval).filter(b=>b.time>=earliest);
   return {bars,source:'Twelve Data • '+(r.meta?.exchange||asset.category),kind:'provider',interval};
+  }catch(e){
+   if(!canFallback||signal?.aborted||!providerAccessDenied(e))throw e;
+   const reason='Twelve Data access is restricted for this symbol; using biquote indicative OTC data.';
+   deniedMarkets.set(asset.id,{reason,until:Date.now()+15*60000});
+   const r=await publicCandles(asset,interval,signal,{endTime});return {...r,fallbackReason:reason};
+  }
  }
  throw Error('No online data feed is configured for this asset.');
 }

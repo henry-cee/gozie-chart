@@ -3,6 +3,11 @@
  
 A responsive, installable, local-first financial charting and analysis PWA. Original GOZIE CHART brand with the familiar neutral-dark charting layout, floating favorites, watchlist pills, and compact mobile analysis sheets from the supplied references. No user account, community feed, news, or server-side profile.
  
+## Provider access fallback (0.9.1)
+
+- Publish all locally imported modules, including the history archive, and continuously test the Pages artifact allowlist.
+- A Twelve Data key can allow some markets and deny others. Supported restricted Forex/metals symbols fall back to the labeled biquote rolling feed rather than displaying a blank chart. The app keeps the two providers' archives separate and does not blend their candles. Retrying or changing the provider key can re-check entitlement.
+
 ## Deep market history and jump to latest (0.9)
 
 - Recent candles appear first; on the opened symbol and timeframe, cancelable background pagination targets at least 20,000 real candles, or the year 2000 if reached first. Scroll to the left edge or open Analysis → Historical candles to request additional history. The active online viewing window is capped at 100,000 candles for mobile memory safety; Bar Replay's date selector can retrieve earlier provider windows directly.
