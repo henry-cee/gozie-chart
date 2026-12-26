@@ -1,4 +1,4 @@
-import {normalize,aggregate} from './engine.js?v=4';
+import {normalize,aggregate} from './engine.js?v=5';
 export const INTERVALS={'1m':60,'2m':120,'3m':180,'5m':300,'10m':600,'15m':900,'30m':1800,'45m':2700,'1h':3600,'2h':7200,'3h':10800,'4h':14400,'6h':21600,'8h':28800,'12h':43200,'1D':86400,'1W':604800,'1M':2592000};
 const coin=(id,name,icon,color)=>({id:'CB:'+id,symbol:id.replace('-','/'),name,category:'Crypto',exchange:'Coinbase',product:id,icon,color});
 const fx=(symbol,name,icon,color)=>({id:'TD:'+symbol,symbol,name,category:'Forex',exchange:'Twelve Data',query:symbol,icon,color});
@@ -16,6 +16,31 @@ async function get(url,signal){const r=await fetch(url,{mode:'cors',signal:timeo
 function duration(interval){if(INTERVALS[interval])return INTERVALS[interval];let m=String(interval).match(/^(\d+)(m|h|D|W)$/);if(!m)return 0;const value=+m[1]*({m:60,h:3600,D:86400,W:604800}[m[2]]);return Number.isFinite(value)&&value>=60&&value<=2678400?value:0}
 export {duration};
 function coinBaseGranularity(sec){const allowed=[60,300,900,3600,21600,86400];return allowed.filter(x=>x<=sec&&sec%x===0).at(-1)||60}
+// Public indicative OTC prices (not exchange-licensed or guaranteed tradable).
+// https://biquote.io/docs/ · https://api.biquote.io/terms.html
+const publicPairs=new Set(['XAUUSD','XAGUSD','USDNGN','EURUSD','GBPUSD','USDJPY','AUDUSD','USDCAD','USDCHF','NZDUSD','EURJPY','GBPJPY','USDZAR','USDGHS']);
+export function publicMarketSymbol(asset){const symbol=String(asset?.query||asset?.symbol||'').replaceAll('/','').toUpperCase();return asset?.id?.startsWith('TD:')&&publicPairs.has(symbol)?symbol:null}
+const publicIntervals={'1m':60,'5m':300,'15m':900,'30m':1800,'1h':3600,'4h':14400,'1d':86400};
+async function publicCandles(asset,interval,signal,{endTime=null}={}){
+ const symbol=publicMarketSymbol(asset),sec=duration(interval);
+ const base=Object.keys(publicIntervals).filter(k=>publicIntervals[k]<=sec&&sec%publicIntervals[k]===0).at(-1);
+ if(!base)throw Error('This timeframe is not available on the public feed.');
+ const q=new URLSearchParams({interval:base,limit:'1000'});
+ if(Number.isFinite(endTime)&&endTime>0)q.set('to',new Date(endTime*1000).toISOString());
+ const x=await get('https://biquote.io/api/'+symbol+'/ohlc?'+q,signal);
+ if(x.symbol!==symbol||x.interval!==base||!Array.isArray(x.bars))throw Error('Unexpected public market response.');
+ const rows=normalize(x.bars.map(b=>({time:Date.parse(b.openTime)/1000,open:b.open,high:b.high,low:b.low,close:b.close,volume:b.volume})));
+ const bars=publicIntervals[base]===sec?rows:aggregate(rows,sec);
+ if(!bars.length)throw Error('No historical candles available for this instrument and interval.');
+ return {bars,source:'biquote · indicative OTC',kind:'biquote',interval};
+}
+export async function publicQuotes(assets,signal){
+ const symbols=new Map(assets.map(a=>[publicMarketSymbol(a),a]).filter(([s])=>s));
+ if(!symbols.size)return [];
+ const q=new URLSearchParams();for(const symbol of symbols.keys())q.append('symbols',symbol);
+ const res=await get('https://biquote.io/api/latest?'+q,signal);
+ return [...symbols].flatMap(([symbol,a])=>{const x=res[symbol];if(!x||x.symbol!==symbol||!Number.isFinite(+x.mid)||+x.mid<=0)return [];const closed=x.stale===true||x.marketState!=='open';return [[a,{last:+x.mid,change:closed?NaN:+x.dayDiffPercent,open:NaN,high:+x.high,low:+x.low,volume:NaN,time:Date.parse(x.timestamp),source:'biquote · indicative OTC',marketState:x.marketState,stale:closed}]]});
+}
 export async function candleData(asset,interval,key,signal,{pages=2,endTime=null}={}){
  const sec=duration(interval);if(!sec)throw Error('Unsupported interval.');
  if(asset.id.startsWith('CB:')){
@@ -29,6 +54,7 @@ export async function candleData(asset,interval,key,signal,{pages=2,endTime=null
   return {bars:base===sec?normalize(result):aggregate(result,sec),source:'Coinbase Exchange',kind:'exchange',interval};
  }
  if(asset.id.startsWith('TD:')){
+  if(!key&&publicMarketSymbol(asset))return publicCandles(asset,interval,signal,{endTime});
   if(!key)throw Error('Connect your own authorized Twelve Data API key in Data connections to access this instrument.');
   const supported={'1m':'1min','5m':'5min','15m':'15min','30m':'30min','45m':'45min','1h':'1h','2h':'2h','4h':'4h','1D':'1day','1W':'1week','1M':'1month'};
   const fallback=Object.keys(supported).filter(k=>duration(k)<=sec&&sec%duration(k)===0).sort((a,b)=>duration(b)-duration(a))[0];
