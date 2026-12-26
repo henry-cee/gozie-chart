@@ -3,6 +3,13 @@
  
 A responsive, installable, local-first financial charting and analysis PWA. Original GOZIE CHART brand with the familiar neutral-dark charting layout, floating favorites, watchlist pills, and compact mobile analysis sheets from the supplied references. No user account, community feed, news, or server-side profile.
  
+## Drawing interaction and rolling chart selector (0.5)
+
+- Continuously wrapping, independently scrolling symbol and timeframe wheels with momentum and snap; retain the old chart during fetch and commit matching candles and labels together. Abort superseded requests.
+- Drawing geometry-based selection, live previews, editable anchors and body dragging, drawing axis labels, per-symbol undo/redo, and detailed Style, Text, Coordinates and Visibility properties.
+- Single-tap long/short position visualization with movable target, stop, entry and duration handles, risk/reward and configurable risk inputs; no actual orders.
+- Expanded channels, Fibonacci, Gann, Elliott patterns, time cycles, curves, shapes and annotations. These are independent implementations; not a guarantee of TradingView drawing tool parity.
+
 ## Mobile workspace and manual Bar Replay (0.2)
  
 - Full-window chart workspace, mobile bottom navigation and bottom sheets, desktop drawing rail and watchlist panel, dark/light themes, splash screen and installable PWA.

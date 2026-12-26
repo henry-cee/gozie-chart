@@ -48,3 +48,17 @@ test('replay interval switch requires complete historical candle before cutoff',
  assert.equal(replayIndexAtTime(rows,10000,3600),0);
  assert.equal(replayIndexAtTime(rows,7000,3600),-1);
 });
+
+import {loopIndex,settleIndex,nearestLoopIndex} from '../engine.js';
+test('rolling picker wraps across both ends and chooses the nearest matching copy',()=>{
+ assert.equal(loopIndex(-1,5),4);
+ assert.equal(loopIndex(5,5),0);
+ assert.equal(loopIndex(12,5),2);
+ assert.equal(nearestLoopIndex(4.8,0,5),5);
+ assert.equal(nearestLoopIndex(-1.2,4,5),-1);
+});
+test('rolling picker settles to a row and bounds momentum',()=>{
+ assert.equal(settleIndex(2.7,0),3);
+ assert.equal(settleIndex(5,100),11);
+ assert.equal(settleIndex(5,-100),-1);
+});

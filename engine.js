@@ -78,3 +78,8 @@ export function prepareImportedCandles(input,requestedSeconds=null,requestedLabe
 export function replayVisible(bars,index){if(!Number.isInteger(index)||index<0)return [];return bars.slice(0,Math.min(bars.length,index+1))}
 export function replayForward(index,stride,last){if(!Number.isInteger(index)||!Number.isInteger(stride)||stride<1||!Number.isInteger(last)||index<0||last<index)return index;return Math.min(last,index+stride)}
 export function replayIndexAtTime(bars,time,interval=0){if(!Number.isFinite(time)||!Number.isFinite(interval)||interval<0)return -1;return bars.findLastIndex(b=>b.time+interval<=time)}
+
+// Pure helpers for the continuous, wrapping picker and precise chart interactions.
+export function loopIndex(index,length){if(!Number.isFinite(index)||length<1)return 0;return ((Math.trunc(index)%length)+length)%length}
+export function settleIndex(position,velocity){const projection=Math.max(-6,Math.min(6,Number.isFinite(velocity)?velocity*140:0));return Math.round(position+projection)}
+export function nearestLoopIndex(position,itemIndex,length){return Math.round((position-itemIndex)/Math.max(1,length))*Math.max(1,length)+itemIndex}
