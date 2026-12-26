@@ -3,6 +3,11 @@
  
 A responsive, installable, local-first financial charting and analysis PWA. Original GOZIE CHART brand with the familiar neutral-dark charting layout, floating favorites, watchlist pills, and compact mobile analysis sheets from the supplied references. No user account, community feed, news, or server-side profile.
  
+## Bar Replay drawing lock (0.6.1)
+
+- The highlighted Watchlist refresh button reloads the entire PWA, keeping browser-local settings, watchlists and drawings intact.
+- Creating or moving drawings pauses historical playback and freezes both the replay cursor and displayed candles. Manual stepping and playback resume only after the drawing gesture completes. Simulated fills require the actual revealed candle to match the replay cursor.
+
 ## Direct market swipes and drawing stability (0.6)
 
 - Swipe directly over the compact symbol/timeframe controls to roll through watchlist symbols and favorite timeframes; tap to open full symbol search or the interval menu. No overlay wheel.

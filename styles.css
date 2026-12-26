@@ -346,3 +346,16 @@ html,body{overscroll-behavior:none;overscroll-behavior-y:none}
  .mobile-symbol #mobileSymbol.inline-current,.mobile-symbol #mobileInterval.inline-current{font-size:17px}
 }
 .drawing-viewport-locked .price-rail{pointer-events:none!important}
+
+/* Watchlist refresh is the full application reload, not a quote-only action. */
+@media(max-width:850px){
+ .mobile-list-header .watch-header-actions{gap:12px}
+ .mobile-list-header .watch-header-actions .watch-refresh{
+   width:39px;min-width:39px;height:39px;min-height:39px;padding:7px;
+   background:#2962ff;color:#fff;border:1px solid #5984ff;border-radius:11px;
+   box-shadow:0 2px 9px #2962ff55
+ }
+ .mobile-list-header .watch-header-actions .watch-refresh:hover{background:#2258ec}
+ .mobile-list-header .watch-header-actions .watch-refresh svg{width:23px;height:23px;stroke-width:1.9}
+ .mobile-list-header .watch-header-actions .watch-refresh[aria-busy=true]{opacity:.8}
+}
