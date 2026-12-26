@@ -47,3 +47,12 @@ Replay workflow reference: https://www.tradingview.com/support/solutions/4300047
 Mobile navigation now stays visible on Watchlist, Chart and Me. The chart favorites toolbar no longer contains the watchlist shortcut or close button. Dark and light appearance can be changed from Me.
 
 Gold, silver, USD/NGN and supported forex pairs automatically use the [biquote public indicative OTC feed](https://biquote.io/docs/) when no Twelve Data key is configured. The feed has limited rolling-window historical coverage; charts show closed/stale prices explicitly, and raw export is unavailable for this feed. See [provider terms](https://api.biquote.io/terms.html). These are not OANDA or FOREX.com prices. Exact OANDA and FOREX.com broker data require their own authorized API access. Other unsupported instruments still need an authorized provider.
+
+### Version 0.4 — video-led chart workspace
+- Three persistent mobile tabs (Watchlist, Chart, Me); no Trade tab or on-chart attribution logo. The required Lightweight Charts creator notice and link remain in About/Me and the desktop workspace, and vendor/NOTICE is distributed.
+- Flat mobile control strip, dual-column symbol/timeframe picker, full-screen symbol search, dark and light palettes, drag-to-position horizontal favorite drawing tools, and watchlist context menus.
+- Price scale can be dragged independently of the time axis; double tap resets autoscale. Horizontal pinch and pan are handled by the chart engine, with independently handled vertical pinch. Manual scale is preserved on non-fit updates.
+- Expanded original drawing implementation: editable anchors, color, width, line style, lock and removal; multi-point drawing guides for channels, pitchforks, Fibonacci levels, common chart and Elliott-wave patterns, ranges and geometric shapes. These are manual chart guides, not automatic pattern detection or exact proprietary TradingView tools. Anchored VWAP uses only available provider volume.
+- TradingView's full proprietary tool suite, including advanced volume profiles/option strategies/AI tools, is not included; no placeholder tools are advertised.
+
+The splash is pure black; the default chart uses green up candles and red down candles on black. The dedicated refresh button updates market data without reloading the workspace; pull-to-refresh is suppressed on supporting mobile browsers.
