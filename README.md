@@ -3,9 +3,9 @@
  
 A responsive, installable, local-first financial charting and analysis PWA. Original GOZIE CHART brand with the familiar neutral-dark charting layout, floating favorites, watchlist pills, and compact mobile analysis sheets from the supplied references. No user account, community feed, news, or server-side profile.
  
-## Expandable logo and position tools (0.8)
+## Expandable logo and position tools (0.8.1)
 
-- The existing GOZIE CHART mark sits at the lower-left of the chart and in the watchlist header. Tapping reveals the wordmark for five seconds, without navigating away or waiting for market data.
+- The existing GOZIE CHART mark sits at the lower-left of the chart and in the watchlist header. The watchlist wordmark stays permanently expanded; the chart wordmark opens on tap, closes on a second tap, and automatically retracts after five seconds.
 - Long and short positions have separate entry, target, stop and duration handles. The duration can extend before or after the entry; limits clamp to one chart bar or one price tick rather than jumping back. Touching very close handles uses the drag direction to distinguish them. Dragging the filled position or its labels moves the whole drawing and preserves the target/stop distances. Drawing cancellation restores its original coordinates.
 - A live placement preview, reverse-position action, rounded labels, and independently editable price and time fields improve everyday editing. Opening/closing property tabs without changes preserves the original second-level timestamps and does not add an undo entry.
 - Position statistics use only revealed market candles. When the entry is reached, the first subsequent target or stop touch closes the illustrative position; if both levels occur within one OHLC candle, the conservative stop-first assumption applies. These are drawing estimates, not broker executions or tick-level backtests.

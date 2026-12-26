@@ -8,7 +8,7 @@ function node(extra={}){
  const classes=new Set(),attrs=new Map();
  return {hidden:false,textContent:'',style:{},isConnected:true,classes,attrs,classList:{
   toggle(name,on){if(on)classes.add(name);else classes.delete(name)},
-  add(name){classes.add(name)},remove(name){classes.delete(name)}
+  add(name){classes.add(name)},contains(name){return classes.has(name)},remove(name){classes.delete(name)}
  },setAttribute(name,value){attrs.set(name,value)},removeAttribute(name){attrs.delete(name)},...extra};
 }
 function shell(saved={},type='reload'){
@@ -20,7 +20,7 @@ function shell(saved={},type='reload'){
   return [id,node({rows,querySelectorAll:()=>rows})]
  }));
  const marks=['chartBrand','watchBrand','desktopWatchBrand'].map(id=>{const events=new Map();return node({id,events,addEventListener:(name,cb)=>events.set(name,cb)})});
- const nodes={splash,...wheels};
+ const nodes={splash,...wheels,chartBrand:marks[0]};
  const document={body,getElementById:id=>nodes[id],querySelector:()=>meta,querySelectorAll:s=>s==='.bottomnav button'?pages:s==='.gozie-mark'?marks:[],addEventListener:(name,cb)=>events.set(name,cb),removeEventListener:name=>events.delete(name)};
  const context={window:{},document,performance:{getEntriesByType:()=>[{type}]},matchMedia:q=>({matches:q==='(max-width:850px)'}),localStorage:{getItem:()=>JSON.stringify(saved)},setTimeout:(f,ms)=>{timers.push({f,ms});return timers.length},clearTimeout:id=>{if(timers[id-1])timers[id-1].cancelled=true},requestAnimationFrame:f=>f()};
  for(const script of scripts)vm.runInNewContext(script,context);
@@ -52,10 +52,13 @@ test('first launch retains branding briefly, not until chart engine or candles h
  assert.match(html,/<button class="mobile-refresh"[^>]*><span data-icon="refresh"><svg/);
 });
 
-test('all logos can reveal the name immediately, restart their own five-second timer and retract',()=>{
+test('Watchlist logos always show their name, and the chart logo toggles with a five-second timeout',()=>{
  const r=shell(),[chart,watch,desktop]=r.marks;
- for(const mark of r.marks){assert.match(html,new RegExp('id="'+mark.id+'" class="gozie-mark'));mark.events.get('click')({stopPropagation(){}});assert.equal(mark.attrs.get('aria-expanded'),'true');assert.ok(mark.classes.has('is-expanded'));assert.equal(r.timers.at(-1).ms,5000)}
- const old=r.timers.at(-1);desktop.events.get('click')({stopPropagation(){}});assert.equal(old.cancelled,true);
- r.timers.at(-1).f();assert.equal(desktop.attrs.get('aria-expanded'),'false');assert.ok(!desktop.classes.has('is-expanded'));
- assert.equal(chart.attrs.get('aria-expanded'),'true');assert.equal(watch.attrs.get('aria-expanded'),'true');
+ assert.match(html,/<span id="watchBrand" class="gozie-mark watch-brand-mark is-expanded permanent-mark">/);
+ assert.match(html,/<span id="desktopWatchBrand" class="gozie-mark desktop-watch-brand-mark is-expanded permanent-mark">/);
+ assert.equal(watch.events.size,0);assert.equal(desktop.events.size,0);
+ const tap=()=>chart.events.get('click')({stopPropagation(){}});
+ tap();assert.equal(chart.attrs.get('aria-expanded'),'true');assert.ok(chart.classes.has('is-expanded'));const first=r.timers.at(-1);assert.equal(first.ms,5000);
+ tap();assert.equal(chart.attrs.get('aria-expanded'),'false');assert.ok(!chart.classes.has('is-expanded'));assert.equal(first.cancelled,true);
+ tap();assert.equal(chart.attrs.get('aria-expanded'),'true');const second=r.timers.at(-1);assert.equal(second.ms,5000);second.f();assert.equal(chart.attrs.get('aria-expanded'),'false');
 });

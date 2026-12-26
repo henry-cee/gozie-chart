@@ -408,13 +408,13 @@ html,body{overscroll-behavior:none;overscroll-behavior-y:none}
 .gozie-mark:focus-visible{outline:2px solid #2962ff;outline-offset:2px}
 .chart-brand-mark{position:absolute;left:8px;bottom:36px;z-index:8;--brand-size:34px}
 .watch-brand-mark{display:none}
+.permanent-mark{cursor:default;pointer-events:none}
 .desktop-watch-brand-mark{--brand-size:30px;box-shadow:none}
+.desktop-watch-brand-mark .gozie-mark-reveal>span{font-size:10px}
 @media(max-width:850px){
  .mobile-list-header{position:relative}
- .mobile-list-header .watch-brand-mark{display:inline-flex;position:absolute;left:calc(50% - 71px);top:7px;--brand-size:34px;width:max-content;height:34px;min-width:34px;min-height:34px;padding:0;z-index:2}
- .mobile-list-header .watch-brand-mark:not(.is-expanded){left:calc(50% - 17px)}
- .mobile-list-header .watch-brand-mark{transition:left .3s cubic-bezier(.2,.7,.3,1)}
+ .mobile-list-header .watch-brand-mark{display:inline-flex;position:absolute;left:50%;transform:translateX(-50%);top:7px;--brand-size:34px;width:max-content;height:34px;min-width:34px;min-height:34px;padding:0;z-index:2}
  .desktop-watch-brand-mark{display:none}
 }
-@media(max-width:340px){.mobile-list-header .watch-brand-mark.is-expanded{left:44px}}
-@media(prefers-reduced-motion:reduce){.gozie-mark .gozie-mark-reveal,.mobile-list-header .watch-brand-mark{transition:none}}
+@media(max-width:340px){.mobile-list-header .watch-brand-mark{left:44px;transform:none}}
+@media(prefers-reduced-motion:reduce){.gozie-mark .gozie-mark-reveal{transition:none}}
