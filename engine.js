@@ -216,3 +216,29 @@ export function positionDrawingStats(d,bars=[]){
  if(!last&&bars.length&&start>bars.at(-1).time)last=bars.at(-1);
  return{reward,risk,ratio:risk>0?reward/risk:null,qty,account,riskCash,targetAmount:account+qty*reward*lot,stopAmount:account-riskCash,openPnL:closedAt===null&&last?(last.close-entry.price)*sign:null,closedPnL,enteredAt,closedAt};
 }
+
+// The last candle in the loaded/revealed series is independent of the
+// rightmost candle intersecting the horizontal viewport.
+export function visibleCandleIndex(bars,timeRange,logicalRange){
+ if(!bars?.length)return -1;
+ if(Number.isFinite(timeRange?.to)&&Number.isFinite(timeRange?.from)){
+  let lo=0,hi=bars.length;while(lo<hi){const m=(lo+hi)>>1;if(bars[m].time<=timeRange.to)lo=m+1;else hi=m}
+  const i=lo-1;return i>=0&&bars[i].time>=timeRange.from?i:-1;
+ }
+ if(!Number.isFinite(logicalRange?.to)||!Number.isFinite(logicalRange?.from))return -1;
+ const i=Math.min(bars.length-1,Math.floor(logicalRange.to+.5));return i>=0&&i>=Math.ceil(logicalRange.from-.5)?i:-1;
+}
+// Place a market marker near its real vertical coordinate, retaining the
+// current-price label at priority. Offscreen values are pinned with direction
+// rather than misrepresented as a horizontal line inside the pane.
+export function placePriceMarker(y,paneHeight,used=[],height=21,gap=3){
+ if(!Number.isFinite(y)||!Number.isFinite(paneHeight)||paneHeight<height+2)return null;
+ const half=height/2,min=half+1,max=paneHeight-half-1,desired=Math.min(max,Math.max(min,y)),step=height+gap;
+ const fits=v=>v>=min&&v<=max&&used.every(o=>Math.abs(o-v)>=step-0.01);
+ let pos=desired;
+ if(!fits(pos)){
+  const candidates=[min,max,...used.flatMap(o=>[o-step,o+step])].filter(fits).sort((a,b)=>Math.abs(a-desired)-Math.abs(b-desired));
+  if(candidates.length)pos=candidates[0];else return null;
+ }
+ return {y:pos,offscreen:y<0?'up':y>paneHeight?'down':null,lineY:y>=0&&y<=paneHeight?y:null};
+}

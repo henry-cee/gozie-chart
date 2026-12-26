@@ -441,3 +441,12 @@ html,body{overscroll-behavior:none;overscroll-behavior-y:none}
  .panel-title .desktop-watch-brand-mark{grid-row:2;grid-column:1/-1;justify-self:start}
 }
 @media(max-width:850px){.desktop-watch-refresh{display:none!important}}
+
+/* Independent latest-market and last-visible candle price labels. The latest
+   line never follows the history cursor, and overlay touches pass through. */
+.market-latest-line{position:absolute;left:0;border-top:1px dotted #f23645;pointer-events:none;z-index:2}
+.market-price-labels{position:absolute;inset:0;pointer-events:none;z-index:6;overflow:hidden}
+.market-price-marker{position:absolute;right:1px;transform:translateY(-50%);font-size:11.5px;font-weight:550;font-variant-numeric:tabular-nums;line-height:16px;min-height:21px;padding:1px 5px;text-align:center;white-space:nowrap;border-radius:5px;min-width:calc(var(--market-axis-width,61px) - 2px);border:1.4px solid var(--market-marker-color);color:var(--market-marker-text);background:var(--market-marker-color)}
+.market-price-marker.visible-marker{color:var(--market-marker-color);background:var(--bg)}
+.market-price-marker[hidden],.market-price-labels[hidden],.market-latest-line[hidden]{display:none!important}
+@media(max-width:850px){.market-price-marker{font-size:11px;padding:1px 4px}}

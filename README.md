@@ -3,6 +3,11 @@
  
 A responsive, installable, local-first financial charting and analysis PWA. Original GOZIE CHART brand with the familiar neutral-dark charting layout, floating favorites, watchlist pills, and compact mobile analysis sheets from the supplied references. No user account, community feed, news, or server-side profile.
  
+## Independent current and historical prices (0.9.3)
+
+- The filled price-scale marker and dotted line represent the most recent candle, even when the chart is panned back. A separate candle-colored outlined marker follows the last visible historical candle at the right edge. Off-scale prices are indicated at the pane edge; neither marker changes autoscale, and drawing handles remain interactive.
+- Labels respect the actual chart type and source, and Bar Replay only uses the revealed candle series.
+
 ## Desktop refresh and provider access fallback (0.9.2)
 
 - Desktop and mobile Watchlists both have a highlighted full-application reload button, available as soon as the initial shell renders. Local workspace data and archived candles are preserved.
