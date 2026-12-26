@@ -51,6 +51,13 @@ export class WorkspaceNavigation {
   for(let p=this.active.parent;p&&p.page===this.active.page;p=p.parent){if(!p.sheet)break;if(p.sheet===name){this.move(p);return p}}
   return this.push(this.active.page,name,this.active.focus);
  }
+ nativeSearchResult(){
+  if(this.active.sheet!=='symbols')return this.page('chart');
+  // The actual chart is a child of Search, not a dismissal of Search.
+  // Subsequent tool sheets dismiss back to this chart route, not its picker.
+  const entry=this.push('chart',null,this.active.page==='chart'&&this.active.focus);
+  entry.nativeResult=true;return entry;
+ }
  dismissSheets(){
   let target=this.active;
   while(target.sheet&&target.parent)target=target.parent;

@@ -53,3 +53,13 @@ test('reload-safe old app entries restore their page, never a stale form or secr
  assert.equal(h.nav.active.page,'me');assert.equal(h.nav.active.sheet,null);assert.deepEqual(Object.keys(h.states[0]).sort(),['gozieNavigation','id','page']);
  assert.equal(h.nav.pop(null),false,'do not trap an unrelated browser entry');
 });
+
+for(const page of ['chart','watchlist'])test('native search selection from '+page+' keeps the exact Search route before chart and subsequent overlays',()=>{
+ const h=harness(page);h.nav.sheet('symbols');const search=h.nav.active;
+ search.snapshot={query:'XAUUSD',filter:'Commodities',scroll:125};
+ const chart=h.nav.nativeSearchResult();assert.equal(h.nav.active.page,'chart');assert.equal(chart.parent,search);assert.equal(chart.nativeResult,true);
+ h.nav.sheet('settings');h.nav.dismissSheets();h.flush();assert.equal(h.nav.active,chart);
+ h.hardware();assert.equal(h.nav.active,search);assert.deepEqual(h.nav.active.snapshot,{query:'XAUUSD',filter:'Commodities',scroll:125});
+ h.hardware(1);assert.equal(h.nav.active,chart);h.hardware();h.hardware();
+ assert.equal(h.nav.active.page,page);assert.equal(h.nav.active.parent,null);
+});
