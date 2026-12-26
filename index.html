@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#111111"><meta name="description" content="GOZIE CHART — independent local-first financial analysis workspace"><title>GOZIE CHART</title><link rel="manifest" href="./manifest.webmanifest?v=17"><link rel="icon" href="./assets/icon.svg"><link rel="apple-touch-icon" href="./assets/icon-192.png"><link rel="stylesheet" href="./styles.css?v=17"><script id="chartEngine" async src="./vendor/chart.js" onload="this.dataset.state='ready'" onerror="this.dataset.state='failed'"></script><script type="module" src="./app.js?v=17"></script></head><body class="mobile-native boot-pending">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#111111"><meta name="description" content="GOZIE CHART — independent local-first financial analysis workspace"><title>GOZIE CHART</title><link rel="manifest" href="./manifest.webmanifest?v=18"><link rel="icon" href="./assets/icon.svg"><link rel="apple-touch-icon" href="./assets/icon-192.png"><link rel="stylesheet" href="./styles.css?v=18"><script id="chartEngine" async src="./vendor/chart.js" onload="this.dataset.state='ready'" onerror="this.dataset.state='failed'"></script><script type="module" src="./app.js?v=18"></script></head><body class="mobile-native boot-pending">
 <div id="splash" aria-label="Loading GOZIE CHART"><div class="splash-center"><img src="./assets/icon.svg" alt=""><div class="wordmark">GOZIE<span>CHART</span></div><p>THE MARKET. YOUR PERSPECTIVE.</p><i></i></div><small>made by Gozie</small></div><script>
 /* The first usable frame is independent of the chart bundle and market APIs. */
 (()=>{
@@ -13,11 +13,20 @@
  document.body.classList.toggle('me-page-active',isMobile&&boot.page==='me');
  document.body.classList.toggle('favorites-off',s.showFavorites===false);
  window.__gozieBoot=boot;
- // Keep the branded first-launch splash, but never conceal the app on reload.
+ // Desktop shows the branded splash on launch and reload. Mobile reload stays instant.
  const splash=document.getElementById('splash');
  const relaunched=performance.getEntriesByType('navigation')[0]?.type==='reload';
- if(relaunched||matchMedia('(prefers-reduced-motion:reduce)').matches)splash.hidden=true;
- else setTimeout(()=>{splash.hidden=true},220);
+ const hideSplash=()=>{splash.hidden=true};
+ if(matchMedia('(prefers-reduced-motion:reduce)').matches||(isMobile&&relaunched))hideSplash();
+ else if(isMobile)setTimeout(hideSplash,220);
+ else {
+  // Count the display time from the first painted frame, not network or chart startup.
+  const safety=setTimeout(hideSplash,1400);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   if(splash.hidden)return;
+   setTimeout(()=>{clearTimeout(safety);hideSplash()},700);
+  }));
+ }
 })();
 </script>
 <header class="topbar"><button class="brand" data-action="settings" aria-label="GOZIE CHART settings"><img src="./assets/icon.svg" alt=""><b>GOZIE<span>CHART</span></b></button><span class="sep"></span><button class="symbol-btn" data-action="symbols"><span id="headerSymbol">BTC/USD</span><span class="chev">⌄</span></button><button data-action="intervals" id="headerInterval" class="interval-btn">15m</button><button data-action="types" title="Chart type"><span data-icon="candles"></span><span class="desktop-word">Chart</span></button><button data-action="indicators" title="Indicators"><span data-icon="indicator"></span><span class="desktop-word">Indicators</span></button><button data-action="alerts" title="Alerts"><span data-icon="bell"></span><span class="desktop-word">Alert</span></button><button data-action="replay" title="Bar replay"><span data-icon="replay"></span><span class="desktop-word">Replay</span></button><span class="top-spacer"></span><button data-action="undo" title="Undo drawing"><span data-icon="undo"></span></button><button data-action="redo" title="Redo drawing"><span data-icon="redo"></span></button><button data-action="snapshot" title="Download chart snapshot"><span data-icon="camera"></span></button><button data-action="hub" class="hub-button" title="Analysis hub"><span data-icon="grid"></span><span class="desktop-word">Analysis</span></button></header>

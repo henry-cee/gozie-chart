@@ -11,7 +11,7 @@ function node(extra={}){
   add(name){classes.add(name)},contains(name){return classes.has(name)},remove(name){classes.delete(name)}
  },setAttribute(name,value){attrs.set(name,value)},removeAttribute(name){attrs.delete(name)},...extra};
 }
-function shell(saved={},type='reload'){
+function shell(saved={},type='reload',mobile=true,reducedMotion=false){
  const body=node(),splash=node(),meta={content:'#111111'},timers=[],events=new Map();
  body.classes.add('boot-pending');
  const pages=['watchlist','chart','me'].map(page=>node({dataset:{page}}));
@@ -22,7 +22,7 @@ function shell(saved={},type='reload'){
  const marks=['chartBrand','watchBrand','desktopWatchBrand'].map(id=>{const events=new Map();return node({id,events,addEventListener:(name,cb)=>events.set(name,cb)})});
  const nodes={splash,...wheels,chartBrand:marks[0]};
  const document={body,getElementById:id=>nodes[id],querySelector:()=>meta,querySelectorAll:s=>s==='.bottomnav button'?pages:s==='.gozie-mark'?marks:[],addEventListener:(name,cb)=>events.set(name,cb),removeEventListener:name=>events.delete(name)};
- const context={window:{},document,performance:{getEntriesByType:()=>[{type}]},matchMedia:q=>({matches:q==='(max-width:850px)'}),localStorage:{getItem:()=>JSON.stringify(saved)},setTimeout:(f,ms)=>{timers.push({f,ms});return timers.length},clearTimeout:id=>{if(timers[id-1])timers[id-1].cancelled=true},requestAnimationFrame:f=>f()};
+ const context={window:{},document,performance:{getEntriesByType:()=>[{type}]},matchMedia:q=>({matches:q==='(max-width:850px)'?mobile:q==='(prefers-reduced-motion:reduce)'&&reducedMotion}),localStorage:{getItem:()=>JSON.stringify(saved)},setTimeout:(f,ms)=>{timers.push({f,ms});return timers.length},clearTimeout:id=>{if(timers[id-1])timers[id-1].cancelled=true},requestAnimationFrame:f=>f()};
  for(const script of scripts)vm.runInNewContext(script,context);
  return {body,splash,meta,timers,pages,wheels,marks,window:context.window,events};
 }
@@ -70,4 +70,23 @@ test('desktop watchlist refresh uses the same full reload action and is availabl
  // The production click handler recognizes both native Watchlist buttons.
  const code=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.match(code,/function refreshWatchlistButton\(\).*querySelectorAll\('\.watch-refresh'\).*window\.location\.reload\(\)/);
+});
+
+test('desktop splash displays on first visit and refresh, then disappears independently of chart startup',()=>{
+ for(const type of ['navigate','reload']){
+  const r=shell({theme:'light'},type,false);
+  assert.equal(r.splash.hidden,false);
+  assert.equal(r.body.classes.has('list-page'),false);
+  assert.equal(r.timers[0].ms,1400);
+  assert.equal(r.timers[1].ms,700);
+  r.window.__gozieBoot.finish();
+  assert.equal(r.splash.hidden,false);
+  r.timers[1].f();
+  assert.equal(r.timers[0].cancelled,true);
+  assert.equal(r.splash.hidden,true);
+ }
+ const r=shell({},'navigate',false);
+ r.timers[0].f();
+ assert.equal(r.splash.hidden,true);
+ assert.equal(shell({},'reload',false,true).splash.hidden,true);
 });
