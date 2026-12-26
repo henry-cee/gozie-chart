@@ -62,3 +62,12 @@ test('Watchlist logos always show their name, and the chart logo toggles with a 
  tap();assert.equal(chart.attrs.get('aria-expanded'),'false');assert.ok(!chart.classes.has('is-expanded'));assert.equal(first.cancelled,true);
  tap();assert.equal(chart.attrs.get('aria-expanded'),'true');const second=r.timers.at(-1);assert.equal(second.ms,5000);second.f();assert.equal(chart.attrs.get('aria-expanded'),'false');
 });
+
+test('desktop watchlist refresh uses the same full reload action and is available before app startup',()=>{
+ assert.match(html,/<button class="watch-refresh desktop-watch-refresh" data-action="refresh-watchlist"/);
+ assert.match(html,/\.panel-title \.watch-refresh/);
+ const r=shell();let reloaded=false;
+ // The production click handler recognizes both native Watchlist buttons.
+ const code=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ assert.match(code,/function refreshWatchlistButton\(\).*querySelectorAll\('\.watch-refresh'\).*window\.location\.reload\(\)/);
+});

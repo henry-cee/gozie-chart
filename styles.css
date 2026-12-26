@@ -424,3 +424,20 @@ html,body{overscroll-behavior:none;overscroll-behavior-y:none}
 .latest-chart-button{position:absolute;right:calc(var(--chart-price-rail,61px) + 10px);bottom:38px;z-index:8;display:flex;align-items:center;justify-content:center;min-width:35px;min-height:30px;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);box-shadow:0 2px 8px #0002;touch-action:manipulation}
 .latest-chart-button svg{width:20px;height:20px;stroke-width:1.7;fill:none}
 .latest-chart-button[hidden]{display:none!important}
+
+/* Desktop Watchlist uses the same deliberate full-page refresh as mobile. */
+@media(min-width:851px){
+ .panel-title{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto;align-items:center;gap:3px}
+ .panel-title h2{white-space:nowrap;font-size:14px}
+ .panel-title>button{width:27px;min-width:27px;min-height:30px;padding:3px}
+ .panel-title .desktop-watch-refresh{width:34px;min-width:34px;height:34px;min-height:34px;padding:5px;background:#2962ff;color:#fff;border:1px solid #5984ff;border-radius:9px;box-shadow:0 2px 8px #2962ff45}
+ .panel-title .desktop-watch-refresh:hover{background:#2258ec}
+ .panel-title .desktop-watch-refresh svg{width:20px;height:20px;stroke-width:1.9}
+ .panel-title .desktop-watch-refresh[aria-busy=true]{opacity:.8}
+ .panel-title .desktop-watch-refresh[aria-busy=true] svg{animation:refresh-spin .8s linear infinite}
+}
+@media(min-width:851px) and (max-width:1200px){
+ .panel-title{grid-template-columns:minmax(0,1fr) auto auto auto;row-gap:4px}
+ .panel-title .desktop-watch-brand-mark{grid-row:2;grid-column:1/-1;justify-self:start}
+}
+@media(max-width:850px){.desktop-watch-refresh{display:none!important}}
