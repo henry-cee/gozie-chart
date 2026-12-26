@@ -1,4 +1,4 @@
-import {normalize,aggregate} from './engine.js?v=18';
+import {normalize,aggregate} from './engine.js?v=19';
 export const INTERVALS={'1m':60,'2m':120,'3m':180,'5m':300,'10m':600,'15m':900,'30m':1800,'45m':2700,'1h':3600,'2h':7200,'3h':10800,'4h':14400,'6h':21600,'8h':28800,'12h':43200,'1D':86400,'1W':604800,'1M':2592000};
 const coin=(id,name,icon,color)=>({id:'CB:'+id,symbol:id.replace('-','/'),name,category:'Crypto',exchange:'Coinbase',product:id,icon,color});
 const fx=(symbol,name,icon,color)=>({id:'TD:'+symbol,symbol,name,category:'Forex',exchange:'Twelve Data',query:symbol,icon,color});
@@ -35,7 +35,7 @@ function aggregateMarket(rows,interval){
 // Public indicative OTC prices (not exchange-licensed or guaranteed tradable).
 // https://biquote.io/docs/ · https://api.biquote.io/terms.html
 const publicPairs=new Set(['XAUUSD','XAGUSD','USDNGN','EURUSD','GBPUSD','USDJPY','AUDUSD','USDCAD','USDCHF','NZDUSD','EURJPY','GBPJPY','USDZAR','USDGHS']);
-export function publicMarketSymbol(asset){const symbol=String(asset?.query||asset?.symbol||'').replaceAll('/','').toUpperCase();return asset?.id?.startsWith('TD:')&&publicPairs.has(symbol)?symbol:null}
+export function publicMarketSymbol(asset){const symbol=String(asset?.query||asset?.symbol||'').replaceAll('/','').toUpperCase();return asset?.id==='TD:'+String(asset.symbol||'')&&(!asset.exchange||asset.exchange==='Twelve Data')&&publicPairs.has(symbol)?symbol:null}
 const publicIntervals={'1m':60,'5m':300,'15m':900,'30m':1800,'1h':3600,'4h':14400,'1d':86400};
 // A personal plan can allow Gold and EUR/USD while denying Silver. Keep
 // those decisions by symbol and credential for this session only.
@@ -105,6 +105,7 @@ export async function candleData(asset,interval,key,signal,{pages=2,endTime=null
   const query=new URLSearchParams({symbol:asset.query||asset.symbol,interval:gran,outputsize:String(Math.max(1,Math.min(5000,Math.trunc(historySize)||1000))),timezone:'UTC',apikey:key});if(asset.exchange&&asset.exchange!=='Twelve Data')query.set('exchange',asset.exchange);if(endTime&&Number.isFinite(endTime))query.set('end_date',new Date(endTime*1000).toISOString().replace('T',' ').slice(0,19));
   try{const r=await get('https://api.twelvedata.com/time_series?'+query,signal);
   if(r.status==='error'||!Array.isArray(r.values)){const e=Error(r.message?'Twelve Data: '+String(r.message).replaceAll(key,'[key]').slice(0,240):'Unable to retrieve this market.');e.status=Number(r.code)||0;throw e;}
+  const namedBroker=String(asset.exchange||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(['OANDA','FOREXCOM','PEPPERSTONE','ICMARKETS','VANTAGE','EIGHTCAP','FXCM','EXNESS','DUKASCOPY'].includes(namedBroker)&&String(r.meta?.exchange||'').toUpperCase().replace(/[^A-Z0-9]/g,'')!==namedBroker)throw Error('Provider did not confirm the requested broker source.');
   let rows=r.values.map(b=>({time:Date.parse(b.datetime.replace(' ','T')+(b.datetime.length>10?'Z':'T00:00:00Z'))/1000,open:b.open,high:b.high,low:b.low,close:b.close,volume:b.volume}));
   const normalized=normalize(rows),earliest=normalized[0]?.time;const bars=supported[interval]?normalized:aggregateMarket(normalized,interval).filter(b=>b.time>=earliest);
   return {bars,source:'Twelve Data • '+(r.meta?.exchange||asset.category),kind:'provider',interval};

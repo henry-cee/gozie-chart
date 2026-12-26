@@ -11,6 +11,7 @@ import {duration} from '../market.js';
 const code=readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const chunk=(from,to)=>code.slice(code.indexOf(from),code.indexOf(to,code.indexOf(from)));
 const handlers=chunk('let replayRequest=null;','function replaySheet()')+
+ chunk('function replayBarEnd(','function lastReplayable()')+
  chunk('function stopReplay(reload=true)','function replayStartMenu()')+
  chunk('async function replayAtTime(t)','function replaySpeedSheet()')+
  chunk('async function loadReplayHistory()','function replayTradingSheet()');
@@ -25,7 +26,7 @@ function harness(){
  const calls=[],toasts=[],saved=[],activations=[],nodes=new Map(),state={symbol:'CB:BTC-USD',interval:'15m'};
  let ctx;
  const node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false});return nodes.get(id)};
- const scope={AbortController,Date,Math,Number,state,selected:()=>({id:state.symbol}),apiKey:'',fetchToken:1,replay:{index:1,initialIndex:0,playing:false},replayPicking:false,replayTrade:{history:[]},replayInitialIndex:0,replayPointer:null,currentBars:clone(btc),feedInfo:result(clone(btc)),imported:{},normalize,replayIndexAtTime,duration,toast:m=>toasts.push(m),pauseReplay:()=>{},clearDrawingSelection:()=>{},renderChart:()=>{},updateReplay:()=>{},renderMobileIntervals:()=>{},document:{body:{classList:{remove(){}}}},$:node,loadChart:()=>{},closeSheet:()=>vm.runInContext('cancelReplayRequest()',ctx),startReplaySelection:()=>{},lastReplayable:()=>scope.currentBars.length-1,save:()=>{},
+ const scope={AbortController,Date,Math,Number,state,selected:()=>({id:state.symbol}),apiKey:'',fetchToken:1,replay:{index:1,initialIndex:0,playing:false},replayPicking:false,replayTrade:{history:[]},replayInitialIndex:0,replayPointer:null,currentBars:clone(btc),feedInfo:result(clone(btc)),imported:{},normalize,replayIndexAtTime,duration,Map,matchingArchive:async()=>null,matchingRecentCache:()=>null,HISTORY_MEMORY_LIMIT:100000,drawingViewport:null,renderLists:()=>{},toast:m=>toasts.push(m),pauseReplay:()=>{},clearDrawingSelection:()=>{},renderChart:()=>{},updateReplay:()=>{},renderMobileIntervals:()=>{},document:{body:{classList:{remove(){}}}},$:node,loadChart:()=>{},closeSheet:()=>vm.runInContext('cancelReplayRequest()',ctx),startReplaySelection:()=>{},lastReplayable:()=>scope.currentBars.length-1,save:()=>{},
   activateReplay:(index,options)=>{activations.push({index,options});scope.replay={index,initialIndex:index,playing:false};vm.runInContext('cancelReplayRequest()',ctx)},
   saveReplaySession:()=>{saved.push(scope.currentBars[scope.replay.index].close);scope.replayTrade.history=[]},
   candleData:(asset,interval,key,signal,opts)=>new Promise((resolve,reject)=>calls.push({asset,interval,signal,opts,resolve,reject}))
@@ -50,17 +51,17 @@ test('date requests delivered out of order only activate latest date',async()=>{
 });
 test('interval request cancelled by exit cannot reactivate replay',async()=>{
  const h=harness(),p=h.run("switchReplayInterval('5m')");
- h.run('stopReplay(false)');assert.equal(h.calls[0].signal.aborted,true);
+ await new Promise(setImmediate);h.run('stopReplay(false)');assert.equal(h.calls[0].signal.aborted,true);
  h.calls[0].resolve(result([bar(start,90),bar(start+300,91),bar(start+600,92)],'5m'));await p;
  assert.equal(h.scope.replay,null);assert.equal(h.scope.state.interval,'15m');assert.deepEqual(h.scope.currentBars,btc);
 });
 test('a newer interval switch supersedes an older one',async()=>{
- const h=harness(),p=h.run("switchReplayInterval('5m')"),q=h.run("switchReplayInterval('1m')");
+ const h=harness(),p=h.run("switchReplayInterval('5m')");await new Promise(setImmediate);const q=h.run("switchReplayInterval('1m')");await new Promise(setImmediate);
  assert.equal(h.calls[0].signal.aborted,true);
  const latest=[bar(start+1200,91),bar(start+1740,92),bar(start+1800,93)];
  h.calls[1].resolve(result(latest,'1m'));await q;
  h.calls[0].resolve(result([bar(start,30),bar(start+300,31),bar(start+1800,32)],'5m'));await p;
- assert.equal(h.scope.state.interval,'1m');assert.deepEqual(h.scope.currentBars,latest);assert.equal(h.activations.length,1);assert.equal(h.scope.replay.index,1);
+ assert.equal(h.scope.state.interval,'1m');assert.deepEqual(h.scope.currentBars,latest);assert.equal(h.activations.length,0);assert.equal(h.scope.replay.index,1);
 });
 test('a successful history merge preserves both replay start and currently revealed bar',async()=>{
  const h=harness(),p=h.run('loadReplayHistory()');h.calls[0].resolve(result(oldBtc));await p;
@@ -74,4 +75,22 @@ test('successful date jump records old session against old candle series before 
 test('stale rejected request does not present an error in the new context',async()=>{
  const h=harness(),p=h.run('loadReplayHistory()');h.run('stopReplay(false)');h.calls[0].reject(Error('Stale response'));await p;
  assert.ok(!h.toasts.includes('Stale response'));
+});
+
+test('coarse timeframe and return to original preserve the same absolute replay clock, session, and revealed index',async()=>{
+ const h=harness(),s=h.scope,session=s.replay,trade=s.replayTrade;
+ // 15-minute candle ends at start+1800; 1-hour candle ending later is hidden.
+ const p=h.run("switchReplayInterval('1h')");await new Promise(setImmediate);
+ const coarse=[bar(start-5400,40),bar(start-1800,45),bar(start+1800,999),bar(start+5400,1000)];
+ h.calls[0].resolve(result(coarse,'1h'));await p;
+ assert.equal(s.state.interval,'1h');assert.equal(s.replay,session);assert.equal(s.replayTrade,trade);assert.equal(s.replay.clock,start+1800);assert.equal(s.replay.markPrice,101);
+ assert.equal(s.currentBars[s.replay.index].close,45);
+ await h.run("switchReplayInterval('15m')");
+ assert.equal(s.state.interval,'15m');assert.equal(s.replay,session);assert.equal(s.replay.clock,start+1800);assert.equal(s.replay.markPrice,101);assert.equal(s.replay.index,1);assert.equal(h.calls.length,1);
+});
+test('a named source cannot silently switch to a generic data source during replay',async()=>{
+ const h=harness();const s=h.scope;s.feedInfo={...s.feedInfo,kind:'provider'};
+ const p=h.run("switchReplayInterval('5m')");await new Promise(setImmediate);
+ h.calls[0].resolve({...result([bar(start,10),bar(start+300,20),bar(start+600,30)],'5m'),kind:'biquote'});await p;
+ assert.equal(s.state.interval,'15m');assert.equal(s.replay.index,1);assert.match(h.toasts.at(-1),/same market source/);
 });

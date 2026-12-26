@@ -450,3 +450,17 @@ html,body{overscroll-behavior:none;overscroll-behavior-y:none}
 .market-price-marker.visible-marker{color:var(--market-marker-color);background:var(--bg)}
 .market-price-marker[hidden],.market-price-labels[hidden],.market-latest-line[hidden]{display:none!important}
 @media(max-width:850px){.market-price-marker{font-size:11px;padding:1px 4px}}
+
+/* Broker quotes are an explicitly separate, sandboxed licensed viewer. */
+.broker-search-actions{margin:7px 0 8px}.broker-search-actions>.secondary{justify-content:space-between;color:var(--blue);border-color:color-mix(in srgb,var(--blue) 45%,var(--line))}
+.broker-source-list{display:flex;flex-direction:column;gap:2px;margin:5px 0 12px}
+.broker-source-row{width:100%;min-height:59px;justify-content:flex-start;text-align:left;padding:10px 7px;border-bottom:1px solid var(--line);border-radius:6px;gap:10px;white-space:normal}.broker-source-row>span:nth-child(2){flex:1;min-width:0}
+.broker-source-row b{display:block;font-size:14px;font-weight:650;line-height:1.4}.broker-source-row b small{display:inline;margin-left:5px;font-size:12px;font-weight:600;color:var(--text)}
+.broker-source-row span small{display:block;color:var(--muted);font-size:11px;line-height:1.5}.broker-avatar{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:9px;background:var(--surface2);font-size:12px;color:var(--text);font-weight:800}.broker-avatar.exness{background:#f4dc48;color:#202020}
+.broker-source-badge{font-size:11px;white-space:nowrap;color:var(--blue);font-weight:650}
+.sheet.broker-view-sheet{width:min(1200px,calc(100vw - 24px));height:calc(100dvh - 28px);max-height:calc(100dvh - 28px);border-radius:12px}.broker-view-sheet .sheet-heading{padding:9px 14px}.broker-view-sheet .sheet-body{display:flex;flex-direction:column;padding:0;overflow:hidden;min-height:0;flex:1}
+.broker-view-controls{display:flex;align-items:center;gap:5px;padding:8px;border-bottom:1px solid var(--line);flex:none}.broker-view-controls label{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;color:var(--muted);font-size:10px}.broker-view-controls select{height:35px;width:100%;border:1px solid var(--line);border-radius:5px;color:var(--text);background:var(--panel);min-width:0;padding:3px;font-size:12px}.broker-view-controls button{min-width:34px;padding:6px}
+.broker-view-iframe{flex:1;min-height:0;background:var(--bg);position:relative}.broker-view-iframe iframe{width:100%;height:100%;border:0;display:block}
+.broker-view-credit{padding:6px 9px;display:flex;justify-content:space-between;gap:5px;color:var(--muted);border-top:1px solid var(--line);font-size:10px;flex:none;line-height:1.4}.broker-view-credit a{white-space:nowrap;color:var(--blue)}
+@media(max-width:850px){.sheet.broker-view-sheet{inset:0;width:100vw;max-width:none;height:100dvh;max-height:100dvh;transform:none;border-radius:0;border:0;padding-bottom:env(safe-area-inset-bottom)}.broker-view-sheet .sheet-handle{display:none}.broker-view-sheet .sheet-heading h2{font-size:17px}.broker-view-sheet .sheet-heading{padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:7px}.broker-view-controls{padding:5px}.broker-view-credit{font-size:9px}}
+.broker-source-item{display:flex;align-items:center;gap:2px;border-bottom:1px solid var(--line)}.broker-source-item .broker-source-row{flex:1;min-width:0;border-bottom:0}.broker-watch-add{flex:none;border:1px solid var(--line);font-size:18px;min-width:30px;width:34px;min-height:34px;color:var(--blue);padding:0}.broker-watch-add.active{background:var(--surface);color:var(--blue)}
