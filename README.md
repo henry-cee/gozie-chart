@@ -3,6 +3,15 @@
  
 A responsive, installable, local-first financial charting and analysis PWA. Original GOZIE CHART brand with the familiar neutral-dark charting layout, floating favorites, watchlist pills, and compact mobile analysis sheets from the supplied references. No user account, community feed, news, or server-side profile.
  
+## Fast startup and precise drawing interaction (0.7)
+
+- The mobile symbol/timeframe action strip is rendered from saved browser state before the chart engine or market feed is ready. Reloads bypass a blocking splash; new visits retain a short branded splash.
+- Touch placement commits one precise anchor on each release, with a live solid preview and persistent pending handles. The chart remains fixed during drawing and object editing. Desktop supports click placement and direct mouse drag for quick two-point shapes.
+- Rectangles provide all four corner and four edge handles; horizontal and ray tools have persistent axis labels; path has a real directional arrow and double-tap completion.
+- Long/short positions use independent duration, entry, target and stop handles, correctly oriented levels, price-axis labels, risk and quantity inputs and visible-candle-based illustrative statistics. Replay drawings may project into future chart space without exposing future market data.
+- Refined Fibonacci direction and color bands, parallel channel fill and handles, price/time selection ranges, magnet settings, and movable floating drawing controls. These are independently implemented interactions, not a guarantee of full proprietary drawing parity.
+- Workspace restore stages both records, preserves the previous in-memory workspace on failure, and verifies rollback before claiming local data was preserved.
+
 ## Bar Replay drawing lock (0.6.1)
 
 - The highlighted Watchlist refresh button reloads the entire PWA, keeping browser-local settings, watchlists and drawings intact.

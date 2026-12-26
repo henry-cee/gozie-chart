@@ -1,4 +1,4 @@
-import {normalize,aggregate} from './engine.js?v=10';
+import {normalize,aggregate} from './engine.js?v=11';
 export const INTERVALS={'1m':60,'2m':120,'3m':180,'5m':300,'10m':600,'15m':900,'30m':1800,'45m':2700,'1h':3600,'2h':7200,'3h':10800,'4h':14400,'6h':21600,'8h':28800,'12h':43200,'1D':86400,'1W':604800,'1M':2592000};
 const coin=(id,name,icon,color)=>({id:'CB:'+id,symbol:id.replace('-','/'),name,category:'Crypto',exchange:'Coinbase',product:id,icon,color});
 const fx=(symbol,name,icon,color)=>({id:'TD:'+symbol,symbol,name,category:'Forex',exchange:'Twelve Data',query:symbol,icon,color});

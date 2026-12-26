@@ -83,3 +83,91 @@ export function replayIndexAtTime(bars,time,interval=0){if(!Number.isFinite(time
 export function loopIndex(index,length){if(!Number.isFinite(index)||length<1)return 0;return ((Math.trunc(index)%length)+length)%length}
 export function settleIndex(position,velocity){const projection=Math.max(-6,Math.min(6,Number.isFinite(velocity)?velocity*140:0));return Math.round(position+projection)}
 export function nearestLoopIndex(position,itemIndex,length){return Math.round((position-itemIndex)/Math.max(1,length))*Math.max(1,length)+itemIndex}
+
+// Workspace restore is staged, and neither browser storage key is changed in
+// memory before both durable writes succeed. Web Storage writes are atomic per
+// key, not across keys; restore previous raw values if the later write fails.
+export function commitWorkspaceRestore(storage,nextState,nextImported){
+ const entries=[['gozie-state-v1',JSON.stringify(nextState)],['gozie-imported-v1',JSON.stringify(nextImported)]];
+ const original=new Map(),completed=[];
+ try{for(const [key] of entries)original.set(key,storage.getItem(key))}
+ catch{throw Error('Browser storage is unavailable. Your current workspace was not changed.')}
+ try{
+  for(const [key,value] of entries){storage.setItem(key,value);completed.push([key,value])}
+ }catch{
+  let rollbackUncertain=false;
+  for(const [key,value] of completed.reverse()){
+   try{
+    // Never overwrite a concurrent tab's different value.
+    if(storage.getItem(key)!==value){rollbackUncertain=true;continue}
+    const prev=original.get(key);
+    if(prev===null)storage.removeItem(key);else storage.setItem(key,prev)
+   }catch{rollbackUncertain=true}
+  }
+  try{for(const [key] of entries)if(storage.getItem(key)!==original.get(key))rollbackUncertain=true}
+  catch{rollbackUncertain=true}
+  if(rollbackUncertain)throw Error('Restore failed and storage recovery could not be verified. Do not reload; export your current workspace backup first.')
+  throw Error('Backup could not fit in browser storage. Your current workspace was preserved.')
+ }
+}
+
+// Screen-space virtual handles retain their underlying time/price axis identity.
+// The two stored corners can be in either order (upward or downward rectangles).
+export function boxHandles(a,b){
+ if(!a||!b)return [];
+ const x0=a.x,x1=b.x,y0=a.y,y1=b.y,mx=(x0+x1)/2,my=(y0+y1)/2;
+ return [
+  {x:x0,y:y0,xIndex:0,yIndex:0},{x:x1,y:y0,xIndex:1,yIndex:0},
+  {x:x1,y:y1,xIndex:1,yIndex:1},{x:x0,y:y1,xIndex:0,yIndex:1},
+  {x:mx,y:y0,xIndex:null,yIndex:0,square:true},{x:x1,y:my,xIndex:1,yIndex:null,square:true},
+  {x:mx,y:y1,xIndex:null,yIndex:1,square:true},{x:x0,y:my,xIndex:0,yIndex:null,square:true}
+ ];
+}
+export function resizeBox(points,handle,anchor){
+ const out=points.map(p=>({...p}));
+ if(handle.xIndex!==null)out[handle.xIndex].time=anchor.time;
+ if(handle.yIndex!==null)out[handle.yIndex].price=anchor.price;
+ return out;
+}
+export function closestHandle(handles,point,tolerance=16){
+ return handles.reduce((best,h,i)=>{if(!h)return best;const distance=Math.hypot(h.x-point.x,h.y-point.y);return distance<=tolerance&&(!best||distance<best.distance)?{...h,index:h.index??i,distance}:best},null);
+}
+// Index by actual candle timestamps without scanning all candles per point.
+// Between existing candles, preserve the exact relative time when changing
+// timeframes, and extrapolate only outside the loaded history.
+export function logicalAtTime(bars,time,interval){
+ if(!bars.length||!Number.isFinite(time))return null;
+ const n=bars.length,step=Math.max(1,interval||1);
+ if(time<=bars[0].time)return (time-bars[0].time)/step;
+ if(time>=bars[n-1].time)return n-1+(time-bars[n-1].time)/step;
+ let lo=0,hi=n-1;while(hi-lo>1){const mid=(hi+lo)>>1;if(bars[mid].time<=time)lo=mid;else hi=mid}
+ if(bars[lo].time===time)return lo;
+ const span=bars[hi].time-bars[lo].time;
+ return lo+(time-bars[lo].time)/span;
+}
+export function timeAtLogical(bars,logical,interval,snap=true){
+ if(!bars.length||!Number.isFinite(logical))return null;
+ const n=bars.length,step=Math.max(1,interval||1),i=snap?Math.round(logical):logical;
+ if(i<=0)return Math.round(bars[0].time+i*step);
+ if(i>=n-1)return Math.round(bars[n-1].time+(i-n+1)*step);
+ const a=Math.floor(i),f=i-a;return Math.round(bars[a].time+(bars[a+1].time-bars[a].time)*f);
+}
+// Long/short handle constraints match the reference: entry moves only the
+// left boundary and entry price; duration changes only time; target and stop
+// independently resize vertically. The opposite levels are never dragged.
+export function resizePosition(points,index,anchor,isLong,minInterval=1){
+ const out=points.map(p=>({...p})),[entry,target,stop,end]=out,sign=isLong?1:-1;
+ if(!end)return out;
+ if(index===0){entry.time=Math.min(anchor.time,end.time-minInterval);if((target.price-anchor.price)*sign>0&&(anchor.price-stop.price)*sign>0){entry.price=anchor.price;end.price=anchor.price}target.time=stop.time=entry.time}
+ else if(index===1){if((anchor.price-entry.price)*sign>0)target.price=anchor.price}
+ else if(index===2){if((entry.price-anchor.price)*sign>0)stop.price=anchor.price}
+ else if(index===3){end.time=Math.max(entry.time+minInterval,anchor.time)}
+ return out;
+}
+export function positionDrawingStats(d,bars=[]){
+ const [entry,target,stop,end]=d.points||[];if(!entry||!target||!stop)return null;
+ const sign=d.type==='short'?-1:1,reward=(target.price-entry.price)*sign,risk=(entry.price-stop.price)*sign,account=Math.max(0,Number(d.account??1000)),lot=Math.max(1e-12,Number(d.lotSize??1)),leverage=Math.max(1,Number(d.leverage??10000)),budget=Math.max(0,Math.min(account,d.riskMode==='cash'?Number(d.riskAmount??d.riskPct??25):account*Number(d.riskPct??25)/100));
+ const qty=risk>0&&entry.price>0?Math.min(budget/(risk*lot),account*leverage/(entry.price*lot)):0,riskCash=qty*risk*lot;
+ const last=bars.findLast(b=>b.time>=entry.time&&b.time<=(end?.time??Infinity));
+ return{reward,risk,ratio:risk>0?reward/risk:null,qty,account,riskCash,targetAmount:account+qty*reward*lot,stopAmount:account-riskCash,openPnL:last?(last.close-entry.price)*sign:null};
+}
