@@ -3,6 +3,12 @@
  
 A responsive, installable, local-first financial charting and analysis PWA. Original GOZIE CHART brand with the familiar neutral-dark charting layout, floating favorites, watchlist pills, and compact mobile analysis sheets from the supplied references. No user account, community feed, news, or server-side profile.
  
+## Direct market swipes and drawing stability (0.6)
+
+- Swipe directly over the compact symbol/timeframe controls to roll through watchlist symbols and favorite timeframes; tap to open full symbol search or the interval menu. No overlay wheel.
+- Drawing mode and object drags suspend native chart pan, zoom, kinetic scroll and price autoscaling; live candle repaint is deferred during the gesture, then normal chart navigation resumes.
+- Independently constructed thin-line drawing glyphs with hollow handles, plus a horizontal drag-handle favorites toolbar based on the supplied reference.
+
 ## Drawing interaction and rolling chart selector (0.5)
 
 - Continuously wrapping, independently scrolling symbol and timeframe wheels with momentum and snap; retain the old chart during fetch and commit matching candles and labels together. Abort superseded requests.
