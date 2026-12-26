@@ -37,11 +37,11 @@ export function csvBars(text){const lines=text.replace(/^\uFEFF/,'').trim().spli
 
 // CSV timestamps denote candle opens. Infer only an observed, consistent grid;
 // gaps are allowed, but never fabricate bars or label finer data as available.
-export function csvCadence(input) {
- const bars=normalize(input);
+export function csvCadence(input,alreadyNormalized=false) {
+ const bars=alreadyNormalized?input:normalize(input);
  if(bars.length<3)return {seconds:null,regular:false,gaps:false,label:'CSV raw (unknown cadence)'};
  const steps=bars.slice(1).map((b,i)=>b.time-bars[i].time);
- const seconds=Math.min(...steps);
+ const seconds=steps.reduce((min,d)=>Math.min(min,d),Infinity);
  if(!Number.isSafeInteger(seconds)||seconds<=0||steps.some(d=>d%seconds!==0))
    return {seconds:null,regular:false,gaps:true,label:'CSV raw (irregular cadence)'};
  const regular=steps.every(d=>d===seconds);
@@ -50,7 +50,7 @@ export function csvCadence(input) {
  return {seconds,regular,gaps:!regular,label:(seconds/unit)+suffix};
 }
 export function prepareImportedCandles(input,requestedSeconds=null,requestedLabel=null){
- const bars=normalize(input),cadence=csvCadence(bars);
+ const bars=normalize(input),cadence=csvCadence(bars,true);
  const raw=(reason='')=>({bars,seconds:cadence.seconds,label:cadence.label,cadence,reason,raw:true});
  if(!requestedSeconds)return raw();
  if(!cadence.seconds)return raw('The CSV has no reliably inferred candle interval. Showing original bars with their actual timestamps.');

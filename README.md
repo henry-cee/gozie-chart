@@ -3,6 +3,15 @@
  
 A responsive, installable, local-first financial charting and analysis PWA. Original GOZIE CHART brand with the familiar neutral-dark charting layout, floating favorites, watchlist pills, and compact mobile analysis sheets from the supplied references. No user account, community feed, news, or server-side profile.
  
+## Deep market history and jump to latest (0.9)
+
+- Recent candles appear first; on the opened symbol and timeframe, cancelable background pagination targets at least 20,000 real candles, or the year 2000 if reached first. Scroll to the left edge or open Analysis → Historical candles to request additional history. The active online viewing window is capped at 100,000 candles for mobile memory safety; Bar Replay's date selector can retrieve earlier provider windows directly.
+- Coinbase returns up to 300 candles per request; the app requests aligned batches and filters out-of-window data. Authorized Twelve Data history uses up to 5,000 rows per older page. Derived weekly/monthly exchange candles align with the calendar. No data before an instrument's actual inception is invented. Quote refreshes, polling and background pages merge instead of replacing previously retrieved candles.
+- Browser-local IndexedDB stores archive records separately for each symbol, timeframe and feed. History remains local, and cached history is never labeled as live during an outage. Provider limits, incomplete sessions, and missing historical candles can create gaps.
+- The keyless biquote forex and metals feed is a limited rolling window, not a historical archive. Dates and depth depend on the data source and entitlements. Bring a personal authorized Twelve Data key, or import one or multiple same-symbol OHLCV files. Standard CSV and HistData Generic ASCII M1 (bid OHLC, fixed UTC−5) are supported. Imported datasets are no longer truncated at 10,000 candles; large datasets are saved independently of the small workspace storage, with a bounded viewing window. Higher intervals use observed source OHLC and state that unobserved market periods are not filled. The original files and imported candles are not republished.
+- A double-chevron chart button appears when the latest candle is outside the view and restores the right edge without changing time frame or zoom. In Bar Replay this targets only the latest revealed candle. Older/later historical windows can be requested without automatically exposing future bars.
+- Data references: [Coinbase candle API](https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles), [Twelve Data history](https://support.twelvedata.com/en/articles/5214728-getting-historical-data), [biquote retention](https://biquote.io/docs/), [HistData format](https://www.histdata.com/f-a-q/data-files-detailed-specification/).
+
 ## Expandable logo and position tools (0.8.1)
 
 - The existing GOZIE CHART mark sits at the lower-left of the chart and in the watchlist header. The watchlist wordmark stays permanently expanded; the chart wordmark opens on tap, closes on a second tap, and automatically retracts after five seconds.

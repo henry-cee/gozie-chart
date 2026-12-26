@@ -418,3 +418,9 @@ html,body{overscroll-behavior:none;overscroll-behavior-y:none}
 }
 @media(max-width:340px){.mobile-list-header .watch-brand-mark{left:44px;transform:none}}
 @media(prefers-reduced-motion:reduce){.gozie-mark .gozie-mark-reveal{transition:none}}
+
+.history-badge{position:absolute;right:70px;bottom:76px;z-index:4;font-size:10px;font-weight:500;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:4px 7px;pointer-events:none;white-space:nowrap}
+
+.latest-chart-button{position:absolute;right:calc(var(--chart-price-rail,61px) + 10px);bottom:38px;z-index:8;display:flex;align-items:center;justify-content:center;min-width:35px;min-height:30px;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);box-shadow:0 2px 8px #0002;touch-action:manipulation}
+.latest-chart-button svg{width:20px;height:20px;stroke-width:1.7;fill:none}
+.latest-chart-button[hidden]{display:none!important}
