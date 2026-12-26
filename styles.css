@@ -257,3 +257,24 @@ html,body{overscroll-behavior:none;overscroll-behavior-y:none}
 @media(max-width:360px){.mobile-refresh{flex-basis:35px;min-width:35px}.mobile-symbol,.light .mobile-symbol{flex-basis:38%}.mobile-toolgroup button{min-width:37px}}
 .cursor-dot{position:absolute;width:7px;height:7px;transform:translate(-50%,-50%);pointer-events:none;z-index:4;background:var(--text);border-radius:50%}
 .arrow-cursor{cursor:default!important}
+/* Lower control strip follows the supplied scrollable reference: fixed ticker
+   and timeframe at the left, all action icons on a single swipeable rail. */
+@media(max-width:850px){
+ .mobile-controls{height:55px;padding-left:8px}
+ .mobile-symbol,.light .mobile-symbol{flex:0 0 43%;height:55px;min-width:0}
+ .mobile-symbol .wheel-button:first-child{flex:2;align-items:flex-start;padding-left:5px}
+ .mobile-symbol .wheel-button:last-child{flex:1;align-items:center}
+ .mobile-symbol #mobileSymbol,.mobile-symbol #mobileInterval{font-size:17px;line-height:24px;font-weight:450}
+ .mobile-symbol .wheel-button:first-child small{height:13px;font-size:13px;line-height:13px;opacity:.26}
+ .mobile-symbol #intervalPrev,.mobile-symbol #intervalNext{display:none}
+ .mobile-toolgroup,.light .mobile-toolgroup{flex:1;min-width:0;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none}
+ .mobile-toolgroup button,.mobile-toolgroup .mobile-refresh{flex:0 0 45px;min-width:45px;height:50px;border:0;background:transparent;display:flex;padding:5px}
+ .mobile-toolgroup button svg{width:23px;height:23px;stroke-width:1.6}
+ .mobile-toolgroup .mobile-refresh svg{width:22px;height:22px}
+ .mobile-toolgroup .mobile-control-divider{height:27px}
+ .watch-header-actions{display:flex;align-items:center;gap:10px}
+ .watch-header-actions .watch-refresh[aria-busy=true] svg{animation:refresh-spin .8s linear infinite}
+ .mobile-picker{bottom:55px}
+}
+@media(max-width:360px){.mobile-symbol,.light .mobile-symbol{flex-basis:45%}.mobile-symbol #mobileSymbol,.mobile-symbol #mobileInterval{font-size:15px}.mobile-toolgroup button,.mobile-toolgroup .mobile-refresh{min-width:40px;flex-basis:40px}}
+@media(max-width:850px){body:not(.list-page):not(.me-page-active) .toast{bottom:calc(var(--nav) + 55px + env(safe-area-inset-bottom) + 12px)}}
