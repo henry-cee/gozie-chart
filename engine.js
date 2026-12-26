@@ -152,22 +152,67 @@ export function timeAtLogical(bars,logical,interval,snap=true){
  if(i>=n-1)return Math.round(bars[n-1].time+(i-n+1)*step);
  const a=Math.floor(i),f=i-a;return Math.round(bars[a].time+(bars[a+1].time-bars[a].time)*f);
 }
-// Long/short handle constraints match the reference: entry moves only the
-// left boundary and entry price; duration changes only time; target and stop
-// independently resize vertically. The opposite levels are never dragged.
-export function resizePosition(points,index,anchor,isLong,minInterval=1){
+// Independent entry, target, stop and duration anchors. A position may
+// extend to either side of its entry anchor. At a crossing, clamp to one tick
+// or one bar rather than jumping back to the original position.
+export const positionMinInterval=interval=>Number.isFinite(interval)?Math.max(1,interval):1;
+export function validPositionDuration(points,interval){
+ const entry=points?.[0],end=points?.[3];
+ return !!entry&&!!end&&Number.isFinite(entry.time)&&Number.isFinite(end.time)&&Math.abs(end.time-entry.time)>=positionMinInterval(interval);
+}
+export function roundPriceTick(price,tick=.01){
+ if(!Number.isFinite(price)||!Number.isFinite(tick)||tick<=0)return price;
+ return Number((Math.round(price/tick)*tick).toPrecision(15));
+}
+export function resizePosition(points,index,anchor,isLong,minInterval=1,tick=.01){
  const out=points.map(p=>({...p})),[entry,target,stop,end]=out,sign=isLong?1:-1;
  if(!end)return out;
- if(index===0){entry.time=Math.min(anchor.time,end.time-minInterval);if((target.price-anchor.price)*sign>0&&(anchor.price-stop.price)*sign>0){entry.price=anchor.price;end.price=anchor.price}target.time=stop.time=entry.time}
- else if(index===1){if((anchor.price-entry.price)*sign>0)target.price=anchor.price}
- else if(index===2){if((entry.price-anchor.price)*sign>0)stop.price=anchor.price}
- else if(index===3){end.time=Math.max(entry.time+minInterval,anchor.time)}
+ const duration=(value,fixed,previous)=>!Number.isFinite(value)?previous:Math.abs(value-fixed)>=positionMinInterval(minInterval)?value:fixed+(Math.sign(value-fixed)||Math.sign(previous-fixed)||1)*positionMinInterval(minInterval);
+ const step=Number.isFinite(tick)&&tick>0?tick:.01,price=roundPriceTick(anchor.price,step),relative=(base,s)=>Number((base+s*step).toPrecision(15));
+ if(index===0){
+  if(anchor.time!==entry.time)entry.time=duration(anchor.time,end.time,entry.time);
+  if(Number.isFinite(price)&&anchor.price!==entry.price){
+   const lo=relative(Math.min(target.price,stop.price),1),hi=relative(Math.max(target.price,stop.price),-1);
+   if(lo<=hi)entry.price=Math.max(lo,Math.min(hi,price));
+  }
+  target.time=stop.time=entry.time;end.price=entry.price;
+ }else if(index===1&&Number.isFinite(price)&&anchor.price!==target.price){target.price=sign>0?Math.max(relative(entry.price,1),price):Math.min(relative(entry.price,-1),price)}
+ else if(index===2&&Number.isFinite(price)&&anchor.price!==stop.price){stop.price=sign>0?Math.min(relative(entry.price,-1),price):Math.max(relative(entry.price,1),price)}
+ else if(index===3&&anchor.time!==end.time)end.time=duration(anchor.time,entry.time,end.time);
  return out;
+}
+// When tick-sized zones overlap on a phone, choose the outward price handle
+// from the first drag direction; otherwise retain the nearest visible handle.
+export function positionTouchHandle(handles,point,delta,isLong,radius=18){
+ const candidates=handles.filter(h=>Math.hypot(h.x-point.x,h.y-point.y)<=radius);
+ const nearest=closestHandle(candidates,point,radius);
+ if(!nearest||!delta)return nearest;
+ const coincident=candidates.filter(h=>Math.hypot(h.x-nearest.x,h.y-nearest.y)<9);
+ if(coincident.length<2)return nearest;
+ if(Math.abs(delta.x)>Math.abs(delta.y)*1.2){
+  return coincident.find(h=>h.index===3&&Math.abs(h.x-point.x)<=Math.abs(nearest.x-point.x)+2)||coincident.find(h=>h.index===0)||nearest;
+ }
+ const outward=delta.y<0?(isLong?1:2):(isLong?2:1);
+ return coincident.find(h=>h.index===outward)||coincident.find(h=>h.index===0)||nearest;
 }
 export function positionDrawingStats(d,bars=[]){
  const [entry,target,stop,end]=d.points||[];if(!entry||!target||!stop)return null;
  const sign=d.type==='short'?-1:1,reward=(target.price-entry.price)*sign,risk=(entry.price-stop.price)*sign,account=Math.max(0,Number(d.account??1000)),lot=Math.max(1e-12,Number(d.lotSize??1)),leverage=Math.max(1,Number(d.leverage??10000)),budget=Math.max(0,Math.min(account,d.riskMode==='cash'?Number(d.riskAmount??d.riskPct??25):account*Number(d.riskPct??25)/100));
  const qty=risk>0&&entry.price>0?Math.min(budget/(risk*lot),account*leverage/(entry.price*lot)):0,riskCash=qty*risk*lot;
- const last=bars.findLast(b=>b.time>=entry.time&&b.time<=(end?.time??Infinity));
- return{reward,risk,ratio:risk>0?reward/risk:null,qty,account,riskCash,targetAmount:account+qty*reward*lot,stopAmount:account-riskCash,openPnL:last?(last.close-entry.price)*sign:null};
+ const start=Math.min(entry.time,end?.time??entry.time),finish=end?Math.max(entry.time,end.time):Infinity;
+ let last=null,enteredAt=null,closedAt=null,closedPnL=null;
+ let lo=0,hi=bars.length;while(lo<hi){const mid=(lo+hi)>>1;if(bars[mid].time<start)lo=mid+1;else hi=mid;}
+ for(let i=lo;i<bars.length;i++){const b=bars[i];
+  if(b.time>finish)break;
+  last=b;
+  if(!Number.isFinite(b.high)||!Number.isFinite(b.low))continue;
+  if(enteredAt===null&&b.low<=entry.price&&b.high>=entry.price)enteredAt=b.time;
+  if(enteredAt===null||closedAt!==null)continue;
+  const stopHit=sign>0?b.low<=stop.price:b.high>=stop.price,targetHit=sign>0?b.high>=target.price:b.low<=target.price;
+  // OHLC cannot reveal the sequence inside a candle. Stop has priority if
+  // both levels are touched, a conservative visualization rather than fills.
+  if(stopHit||targetHit){closedAt=b.time;closedPnL=stopHit?-risk:reward;break}
+ }
+ if(!last&&bars.length&&start>bars.at(-1).time)last=bars.at(-1);
+ return{reward,risk,ratio:risk>0?reward/risk:null,qty,account,riskCash,targetAmount:account+qty*reward*lot,stopAmount:account-riskCash,openPnL:closedAt===null&&last?(last.close-entry.price)*sign:null,closedPnL,enteredAt,closedAt};
 }

@@ -8,7 +8,7 @@ function node(extra={}){
  const classes=new Set(),attrs=new Map();
  return {hidden:false,textContent:'',style:{},isConnected:true,classes,attrs,classList:{
   toggle(name,on){if(on)classes.add(name);else classes.delete(name)},
-  remove(name){classes.delete(name)}
+  add(name){classes.add(name)},remove(name){classes.delete(name)}
  },setAttribute(name,value){attrs.set(name,value)},removeAttribute(name){attrs.delete(name)},...extra};
 }
 function shell(saved={},type='reload'){
@@ -19,11 +19,12 @@ function shell(saved={},type='reload'){
   const rows=Array.from({length:5},()=>node());
   return [id,node({rows,querySelectorAll:()=>rows})]
  }));
+ const marks=['chartBrand','watchBrand','desktopWatchBrand'].map(id=>{const events=new Map();return node({id,events,addEventListener:(name,cb)=>events.set(name,cb)})});
  const nodes={splash,...wheels};
- const document={body,getElementById:id=>nodes[id],querySelector:()=>meta,querySelectorAll:s=>s==='.bottomnav button'?pages:[],addEventListener:(name,cb)=>events.set(name,cb),removeEventListener:name=>events.delete(name)};
- const context={window:{},document,performance:{getEntriesByType:()=>[{type}]},matchMedia:q=>({matches:q==='(max-width:850px)'}),localStorage:{getItem:()=>JSON.stringify(saved)},setTimeout:(f,ms)=>{timers.push({f,ms});return timers.length},clearTimeout:()=>{},requestAnimationFrame:f=>f()};
+ const document={body,getElementById:id=>nodes[id],querySelector:()=>meta,querySelectorAll:s=>s==='.bottomnav button'?pages:s==='.gozie-mark'?marks:[],addEventListener:(name,cb)=>events.set(name,cb),removeEventListener:name=>events.delete(name)};
+ const context={window:{},document,performance:{getEntriesByType:()=>[{type}]},matchMedia:q=>({matches:q==='(max-width:850px)'}),localStorage:{getItem:()=>JSON.stringify(saved)},setTimeout:(f,ms)=>{timers.push({f,ms});return timers.length},clearTimeout:id=>{if(timers[id-1])timers[id-1].cancelled=true},requestAnimationFrame:f=>f()};
  for(const script of scripts)vm.runInNewContext(script,context);
- return {body,splash,meta,timers,pages,wheels,window:context.window,events};
+ return {body,splash,meta,timers,pages,wheels,marks,window:context.window,events};
 }
 test('reload shell paints saved theme, page, instrument and favorite interval before modules or market data',()=>{
  const r=shell({theme:'light',lastPage:'chart',symbol:'TD:ABC:EX',interval:'1h',customAssets:[{id:'TD:ABC:EX',symbol:'ABC'}],lists:[{id:'custom',symbols:['CB:BTC-USD','TD:ABC:EX','TD:XAG/USD']}],activeList:'custom',favoriteIntervals:['15m','1h','4h']});
@@ -49,4 +50,12 @@ test('first launch retains branding briefly, not until chart engine or candles h
  assert.match(html,/made by Gozie/);
  assert.match(html,/<script id="chartEngine" async src="\.\/vendor\/chart\.js"/);
  assert.match(html,/<button class="mobile-refresh"[^>]*><span data-icon="refresh"><svg/);
+});
+
+test('all logos can reveal the name immediately, restart their own five-second timer and retract',()=>{
+ const r=shell(),[chart,watch,desktop]=r.marks;
+ for(const mark of r.marks){assert.match(html,new RegExp('id="'+mark.id+'" class="gozie-mark'));mark.events.get('click')({stopPropagation(){}});assert.equal(mark.attrs.get('aria-expanded'),'true');assert.ok(mark.classes.has('is-expanded'));assert.equal(r.timers.at(-1).ms,5000)}
+ const old=r.timers.at(-1);desktop.events.get('click')({stopPropagation(){}});assert.equal(old.cancelled,true);
+ r.timers.at(-1).f();assert.equal(desktop.attrs.get('aria-expanded'),'false');assert.ok(!desktop.classes.has('is-expanded'));
+ assert.equal(chart.attrs.get('aria-expanded'),'true');assert.equal(watch.attrs.get('aria-expanded'),'true');
 });

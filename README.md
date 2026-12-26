@@ -3,6 +3,14 @@
  
 A responsive, installable, local-first financial charting and analysis PWA. Original GOZIE CHART brand with the familiar neutral-dark charting layout, floating favorites, watchlist pills, and compact mobile analysis sheets from the supplied references. No user account, community feed, news, or server-side profile.
  
+## Expandable logo and position tools (0.8)
+
+- The existing GOZIE CHART mark sits at the lower-left of the chart and in the watchlist header. Tapping reveals the wordmark for five seconds, without navigating away or waiting for market data.
+- Long and short positions have separate entry, target, stop and duration handles. The duration can extend before or after the entry; limits clamp to one chart bar or one price tick rather than jumping back. Touching very close handles uses the drag direction to distinguish them. Dragging the filled position or its labels moves the whole drawing and preserves the target/stop distances. Drawing cancellation restores its original coordinates.
+- A live placement preview, reverse-position action, rounded labels, and independently editable price and time fields improve everyday editing. Opening/closing property tabs without changes preserves the original second-level timestamps and does not add an undo entry.
+- Position statistics use only revealed market candles. When the entry is reached, the first subsequent target or stop touch closes the illustrative position; if both levels occur within one OHLC candle, the conservative stop-first assumption applies. These are drawing estimates, not broker executions or tick-level backtests.
+- Interaction reference: [TradingView long position documentation](https://www.tradingview.com/support/solutions/43000517002-long-position-drawing-tool/) and [long/short position calculations](https://www.tradingview.com/support/solutions/43000475660-how-to-use-long-and-short-position-drawing-tools/). Core gestures were compared against the public Advanced Charts demo; exact parity with all proprietary behavior is not claimed.
+
 ## Fast startup and precise drawing interaction (0.7)
 
 - The mobile symbol/timeframe action strip is rendered from saved browser state before the chart engine or market feed is ready. Reloads bypass a blocking splash; new visits retain a short branded splash.

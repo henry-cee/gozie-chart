@@ -395,3 +395,26 @@ html,body{overscroll-behavior:none;overscroll-behavior-y:none}
 .boot-pending .mobile-favorites,.boot-pending .mobile-market-info,.boot-pending .chart-gear{visibility:hidden}
 .edit-break{display:none}
 @media(max-width:850px){.drawing-edit-bar .edit-break{display:block;flex-basis:100%;height:0}}
+
+/* Small existing GOZIE mark with a timed, non-modal name reveal. Only the
+   badge itself receives touches; the rest of the chart remains interactive. */
+.gozie-mark{--brand-size:34px;display:inline-flex;align-items:center;justify-content:start;gap:0;flex-shrink:0;min-width:var(--brand-size);min-height:var(--brand-size);height:var(--brand-size);padding:0;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--text);overflow:hidden;white-space:nowrap;touch-action:manipulation;box-shadow:0 2px 6px #0002}
+.gozie-mark img{width:calc(var(--brand-size) - 4px);height:calc(var(--brand-size) - 4px);display:block;flex:none;border-radius:50%;margin:1px}
+.gozie-mark .gozie-mark-reveal{display:grid;grid-template-columns:0fr;opacity:0;transition:grid-template-columns .3s cubic-bezier(.2,.7,.3,1),opacity .22s ease}
+.gozie-mark .gozie-mark-reveal>span{display:block;overflow:hidden;font-size:12px;font-weight:750;letter-spacing:.3px;line-height:var(--brand-size);color:var(--text)}
+.gozie-mark .gozie-mark-reveal b{font-weight:750;color:var(--text)}
+.gozie-mark.is-expanded .gozie-mark-reveal{grid-template-columns:1fr;opacity:1;padding-right:10px;padding-left:4px}
+.gozie-mark:hover,.gozie-mark:active{background:var(--bg)}
+.gozie-mark:focus-visible{outline:2px solid #2962ff;outline-offset:2px}
+.chart-brand-mark{position:absolute;left:8px;bottom:36px;z-index:8;--brand-size:34px}
+.watch-brand-mark{display:none}
+.desktop-watch-brand-mark{--brand-size:30px;box-shadow:none}
+@media(max-width:850px){
+ .mobile-list-header{position:relative}
+ .mobile-list-header .watch-brand-mark{display:inline-flex;position:absolute;left:calc(50% - 71px);top:7px;--brand-size:34px;width:max-content;height:34px;min-width:34px;min-height:34px;padding:0;z-index:2}
+ .mobile-list-header .watch-brand-mark:not(.is-expanded){left:calc(50% - 17px)}
+ .mobile-list-header .watch-brand-mark{transition:left .3s cubic-bezier(.2,.7,.3,1)}
+ .desktop-watch-brand-mark{display:none}
+}
+@media(max-width:340px){.mobile-list-header .watch-brand-mark.is-expanded{left:44px}}
+@media(prefers-reduced-motion:reduce){.gozie-mark .gozie-mark-reveal,.mobile-list-header .watch-brand-mark{transition:none}}

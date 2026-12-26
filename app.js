@@ -1,7 +1,7 @@
 // TradingView Lightweight Charts™ · Copyright (с) 2025 TradingView, Inc. https://www.tradingview.com/ · see vendor/NOTICE.
-import {fillIcons,ico,drawingIcon} from './icons.js?v=11';
-import {INTERVALS,defaultWatch,catalog,candleData,coinQuote,connectTrades,duration,getCoinbaseSymbols,searchProvider,publicMarketSymbol,publicQuotes} from './market.js?v=11';
-import {normalize,aggregate,sma,ema,wma,rsi,bands,atr,macd,vwap,stochastic,heikin,roc,donchian,rocMomentum,backtest,csvBars,prepareImportedCandles,replayVisible,replayForward,replayIndexAtTime,loopIndex,settleIndex,nearestLoopIndex,commitWorkspaceRestore,boxHandles,resizeBox,closestHandle,logicalAtTime,timeAtLogical,resizePosition,positionDrawingStats} from './engine.js?v=11';
+import {fillIcons,ico,drawingIcon} from './icons.js?v=12';
+import {INTERVALS,defaultWatch,catalog,candleData,coinQuote,connectTrades,duration,getCoinbaseSymbols,searchProvider,publicMarketSymbol,publicQuotes} from './market.js?v=12';
+import {normalize,aggregate,sma,ema,wma,rsi,bands,atr,macd,vwap,stochastic,heikin,roc,donchian,rocMomentum,backtest,csvBars,prepareImportedCandles,replayVisible,replayForward,replayIndexAtTime,loopIndex,settleIndex,nearestLoopIndex,commitWorkspaceRestore,boxHandles,resizeBox,closestHandle,logicalAtTime,timeAtLogical,resizePosition,positionDrawingStats,validPositionDuration,roundPriceTick,positionTouchHandle} from './engine.js?v=12';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7),fmt=(x,n)=>Number.isFinite(x)?x.toLocaleString('en-US',{minimumFractionDigits:n??(Math.abs(x)<1?4:2),maximumFractionDigits:n??(Math.abs(x)<0.01?8:Math.abs(x)<1?4:2)}):'—',pct=v=>Number.isFinite(v)?(v>=0?'+':'')+v.toFixed(2)+'%':'—',cls=v=>v>=0?'up':'down',dt=t=>new Date(t*1000).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}),safeColor=v=>/^#[0-9a-f]{3,8}$/i.test(v||'')?v:'#9de6be';
 const DEFAULT={symbol:'CB:BTC-USD',interval:'15m',chartType:'Candles',theme:'dark',grid:false,volume:false,log:false,up:'#089981',down:'#f23645',magnet:false,hideDrawings:false,drawColor:'#2962ff',lists:[{id:'main',name:'Watchlist',symbols:defaultWatch}],activeList:'main',customAssets:[],customIntervals:[],indicators:[],drawings:{},alerts:[],layouts:[],paper:{cash:10000,positions:{},trades:[]},templates:[],replaySessions:[],favoriteTools:['trend','horizontal','ray','rectangle','long','short','path'],showFavorites:true,showOHLC:false,favoriteIntervals:['1m','5m','15m','30m','1h','4h','1D'],backtest:{strategy:'ema',fast:9,slow:21,capital:10000,risk:100,fee:0.1,slippage:0.05,stop:0,take:0},lastPage:'watchlist'};
@@ -168,6 +168,7 @@ const barSeconds=()=>duration(state.interval)||feedInfo?.seconds||60;
 const plotRight=()=>Math.max(0,chartHost.clientWidth-(chart?.priceScale('right').width()||61));
 function pricePrecision(){const a=selected();return a.category==='Forex'?5:a.category==='Commodities'?3:2}
 function drawingPrice(v){return fmt(v,pricePrecision())}
+const drawingTick=()=>mainSeries?.options()?.priceFormat?.minMove||10**(-pricePrecision());
 function drawingDate(t){return Number.isFinite(t)?new Date(t*1000).toLocaleString('en-GB',{day:'numeric',month:'short',year:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}):'—'}
 function anchor(p,snap=true,roundTime=true){
  if(!chart||!mainSeries||!displayBars.length)return null;
@@ -196,7 +197,7 @@ function drawingHandles(d,points=d.points){
    {x:(a.x+b.x)/2,y:(a.y+b.y)/2,index:0,kind:'channel-base-mid',square:true},
    {x:(c.x+e.x)/2,y:(c.y+e.y)/2,index:2,kind:'channel-offset',square:true}]
  }
- return p.map((q,index)=>q?{...q,index,kind:'point',square:isPosition(d)&&index!==0}:null).filter(Boolean);
+ return p.map((q,index)=>q?{...q,index,kind:'point',square:isPosition(d)&&(index===1||index===2||index===3)}:null).filter(Boolean);
 }
 let selectedDrawingId=null,editDrag=null;const drawingUndo=new Map(),drawingRedo=new Map();
 function recordDrawingChange(previous=structuredClone(drawings())){const key=drawKey(),s=drawingUndo.get(key)||[];s.push(previous);if(s.length>60)s.shift();drawingUndo.set(key,s);drawingRedo.set(key,[])}
@@ -242,19 +243,32 @@ $('drawingEditBar').addEventListener('pointerdown',e=>{if(!e.target.closest('.ed
 $('drawingEditBar').addEventListener('pointermove',e=>{if(!editToolbarDrag||editToolbarDrag.id!==e.pointerId)return;const el=$('drawingEditBar'),d=editToolbarDrag;el.style.left=Math.max(4,Math.min(chartHost.clientWidth-el.offsetWidth-4,d.l+e.clientX-d.x))+'px';el.style.top=Math.max(4,Math.min(chartHost.clientHeight-el.offsetHeight-32,d.t+e.clientY-d.y))+'px';el.style.right='auto'});
 for(const event of ['pointerup','pointercancel'])$('drawingEditBar').addEventListener(event,e=>{if(!editToolbarDrag||editToolbarDrag.id!==e.pointerId)return;editToolbarDrag=null;const el=$('drawingEditBar');state.drawingToolbarPosition={x:el.offsetLeft,y:el.offsetTop};save()});
 const checkbox=(id,label,val)=>'<label class="drawing-check"><input type="checkbox" id="'+id+'" '+(val?'checked':'')+'> <span>'+esc(label)+'</span></label>';
-function localISO(time){const d=new Date(time*1000);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}
+function localISO(time){if(!Number.isFinite(time))return '';const d=new Date(time*1000);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,19)}
+function coordinateTime(input,previous){
+ // Browsers may normalize :00 seconds to a shorter value. Compare the actual
+ // initialized input value, not a new Date reconstruction; this also keeps
+ // the original instant during a repeated local DST hour.
+ if(input.dataset.initialValue===input.value)return previous;
+ return input.value?Date.parse(input.value)/1000:NaN;
+}
 function collectDraft(){const d=drawingDraft;if(!d)return;
- const str=(id,key)=>{if($(id))d[key]=$(id).value},num=(id,key)=>{if($(id))d[key]=Number($(id).value)},check=(id,key)=>{if($(id))d[key]=$(id).checked};
+ const changed=id=>{const el=$(id);return !!el&&(el.type==='checkbox'?String(el.checked)!==el.dataset?.initialChecked:el.value!==el.dataset?.initialValue)};
+ const str=(id,key)=>{if(changed(id))d[key]=$(id).value},num=(id,key)=>{if(changed(id))d[key]=$(id).value.trim()===''?NaN:Number($(id).value)},check=(id,key)=>{if(changed(id))d[key]=$(id).checked};
  for(const [id,k] of [['propColor','color'],['propFillColor','fillColor'],['propTextColor','textColor'],['propLineStyle','style'],['propExtend','extend'],['propStartEnd','startEnd'],['propFinishEnd','finishEnd'],['propProfit','profitColor'],['propStop','stopColor'],['propRiskMode','riskMode'],['propQtyPrecision','qtyPrecision'],['propText','text'],['propTextAlign','textAlign']])str(id,k);
  for(const [id,k] of [['propWidth','width'],['propOpacity','fillOpacity'],['propTextSize','textSize'],['propAccount','account'],['propLot','lotSize'],['propLeverage','leverage']])num(id,k);
  for(const [id,k] of [['propMiddle','middlePoint'],['propFillEnabled','fillEnabled'],['propAlwaysStats','alwaysStats'],['propCompactStats','compactStats'],['propPrices','priceLabels'],['propStats','showStats'],['propReverse','reverseFib'],['propExtendFill','rangeExtend']])check(id,k);
- if($('propRisk'))d[d.riskMode==='cash'?'riskAmount':'riskPct']=Number($('propRisk').value);
- if($('propLevels'))d.levels=$('propLevels').value.split(/[,\s]+/).map(Number).filter(Number.isFinite).slice(0,24);
- if($('vis-minutes'))d.visibility=['minutes','hours','days','weeks','months'].filter(v=>$('vis-'+v).checked);
- for(let i=0;i<Math.min(20,d.points.length);i++){const price=$('drawingPrice'+i),time=$('drawingTime'+i);if(price&&time)d.points[i]={price:Number(price.value),time:Date.parse(time.value)/1000}}
- if($('propEntry')&&isPosition(d)){d.points[0].price=Number($('propEntry').value);d.points[1].price=Number($('propTarget').value);d.points[2].price=Number($('propStopPrice').value);if(d.points[3])d.points[3].price=d.points[0].price}
+ if(changed('propRisk')||changed('propRiskMode'))d[d.riskMode==='cash'?'riskAmount':'riskPct']=Number($('propRisk').value);
+ if(changed('propLevels'))d.levels=$('propLevels').value.split(/[,\s]+/).map(Number).filter(Number.isFinite).slice(0,24);
+ if(['minutes','hours','days','weeks','months'].some(v=>changed('vis-'+v)))d.visibility=['minutes','hours','days','weeks','months'].filter(v=>$('vis-'+v).checked);
+ for(let i=0;i<Math.min(20,d.points.length);i++){
+  const price=$('drawingPrice'+i),time=$('drawingTime'+i),p=d.points[i];
+  if(price&&time){const linkedTime=isPosition(d)&&(i===1||i===2),linkedPrice=isPosition(d)&&i===3;
+   d.points[i]={...p,price:linkedPrice?d.points[0].price:!changed('drawingPrice'+i)?p.price:price.value.trim()===''?NaN:Number(price.value),time:linkedTime?d.points[0].time:coordinateTime(time,p.time)};
+  }
+ }
+ if($('propEntry')&&isPosition(d)){for(const [i,id] of [[0,'propEntry'],[1,'propTarget'],[2,'propStopPrice']])if(changed(id))d.points[i].price=$(id).value.trim()===''?NaN:Number($(id).value);if(d.points[3])d.points[3].price=d.points[0].price}
 }
-function drawingProperties(tab='Style',fresh=false){const d=selectedDrawing();if(!d)return;if(fresh||!drawingDraft){drawingDraft=structuredClone(d);if(isPosition(d))propertyTab='Inputs';else propertyTab='Style'}else{collectDraft();propertyTab=tab}
+function drawingProperties(tab='Style',fresh=false){const d=selectedDrawing();if(!d)return;if(fresh||!drawingDraft){drawingDraft=structuredClone(d);if(isPosition(d)){ensureRiskWidth(drawingDraft);propertyTab='Inputs';}else propertyTab='Style'}else{collectDraft();propertyTab=tab}
  const q=drawingDraft,risk=isPosition(q),name=toolsList.find(x=>x[0]===q.type)?.[1]||q.type,tabs=[...(risk?['Inputs']:[]),'Style','Text','Coordinates','Visibility'];let html='<div class="prop-tabs">'+tabs.map(t=>'<button data-property-tab="'+t+'" class="'+(propertyTab===t?'active':'')+'">'+t+'</button>').join('')+'</div><div class="prop-body">';
  if(propertyTab==='Inputs'){
   const mode=q.riskMode||'percent',entry=q.points[0]?.price,profit=q.points[1]?.price,stop=q.points[2]?.price,mintick=10**(-pricePrecision()),ticks=v=>Math.round(Math.abs(v-entry)/mintick);
@@ -272,9 +286,25 @@ function drawingProperties(tab='Style',fresh=false){const d=selectedDrawing();if
   if(risk)html+=checkbox('propPrices','Price labels',q.priceLabels!==false)+checkbox('propAlwaysStats','Always show stats',q.alwaysStats)+checkbox('propCompactStats','Compact stats mode',q.compactStats)+'<div class="prop-line"><label>Profit background <input id="propProfit" type="color" value="'+safeColor(q.profitColor||'#089981')+'"></label><label>Stop background <input id="propStop" type="color" value="'+safeColor(q.stopColor||'#f23645')+'"></label></div>';
  }
  if(propertyTab==='Text'){html+=field('Text','propText','text',q.text||'')+'<div class="prop-line"><label>Text color <input type="color" id="propTextColor" value="'+safeColor(q.textColor||q.color)+'"></label>'+field('Size','propTextSize','number',q.textSize||12,'min="8" max="32" step="1"')+selField('Alignment','propTextAlign',['left','center','right'],q.textAlign||(q.type==='rectangle'?'center':'left'))+'</div>'}
- if(propertyTab==='Coordinates'){html+=q.points.slice(0,20).map((p,i)=>section('Point '+(i+1))+field('Price','drawingPrice'+i,'number',p.price,'step="any"')+field('Time','drawingTime'+i,'datetime-local',localISO(p.time))).join('');if(q.points.length>20)html+='<div class="info-card">Freehand drawings retain all their sampled points. The first 20 anchors are listed.</div>'}
+ if(propertyTab==='Coordinates'){
+  html+=q.points.slice(0,20).map((p,i)=>{
+   const linkedTime=risk&&(i===1||i===2),linkedPrice=risk&&i===3;
+   const name=risk?['Entry (Point 1)','Target (Point 2)','Stop (Point 3)','Duration end (Point 4)'][i]:'Point '+(i+1);
+   return section(name)+field(linkedPrice?'Price (linked to entry)':'Price','drawingPrice'+i,'number',linkedPrice?q.points[0].price:p.price,'step="any"'+(linkedPrice?' readonly':''))+field(linkedTime?'Time (linked to entry)':'Time','drawingTime'+i,'datetime-local',localISO(linkedTime?q.points[0].time:p.time),'step="1"'+(linkedTime?' readonly':''));
+  }).join('');
+  if(risk)html+='<div class="info-card">Duration may extend before or after the entry anchor, at least one chart candle away.</div>';
+  if(q.points.length>20)html+='<div class="info-card">Freehand drawings retain all their sampled points. The first 20 anchors are listed.</div>';
+ }
  if(propertyTab==='Visibility'){html+=['minutes','hours','days','weeks','months'].map(v=>checkbox('vis-'+v,v[0].toUpperCase()+v.slice(1),!q.visibility||q.visibility.includes(v))).join('')}
  html+='</div><div class="prop-footer"><button class="secondary" data-action="edit-drawing-cancel">Cancel</button><button class="primary" data-action="edit-drawing-save">OK</button></div>';openSheet('drawing-properties',name,html);
+ $('sheetBody').querySelectorAll('input,select').forEach(input=>{input.dataset.initialValue=input.value;if(input.type==='checkbox')input.dataset.initialChecked=String(input.checked)});
+ if(propertyTab==='Coordinates'){
+  for(let i=0;i<Math.min(20,q.points.length);i++){const input=$('drawingTime'+i);if(input)input.dataset.initialValue=input.value}
+  if(risk){
+   $('drawingTime0')?.addEventListener('input',()=>{for(let i=1;i<=2;i++)if($('drawingTime'+i))$('drawingTime'+i).value=$('drawingTime0').value});
+   $('drawingPrice0')?.addEventListener('input',()=>{if($('drawingPrice3'))$('drawingPrice3').value=$('drawingPrice0').value});
+  }
+ }
  if(propertyTab==='Inputs'&&risk){
   const sg=q.type==='long'?1:-1,tick=10**(-pricePrecision()),val=id=>Number($(id).value),f=v=>String(Number(v.toFixed(pricePrecision()+2)));
   const updateTicks=()=>{$('propTargetTicks').value=Math.round(Math.abs(val('propTarget')-val('propEntry'))/tick);$('propStopTicks').value=Math.round(Math.abs(val('propStopPrice')-val('propEntry'))/tick)};
@@ -289,8 +319,9 @@ function editDrawingAction(action){const d=selectedDrawing();if(action==='edit-d
  else if(action==='edit-drawing-settings'){drawingDraft=null;drawingProperties('Style',true)}
  else if(action==='edit-drawing-text'){drawingDraft=null;drawingProperties('Style',true);drawingProperties('Text')}
  else if(action==='edit-drawing-cancel'){drawingDraft=null;closeSheet();renderDrawingEdit()}
- else if(action==='edit-drawing-save'){collectDraft();const q=drawingDraft;if(!q||!q.points.every(p=>Number.isFinite(p.price)&&Number.isFinite(p.time)&&p.time>0))return toast('Enter valid price and time.');if(isPosition(q)){const [entry,target,stop]=q.points.map(p=>p.price),s=q.type==='long'?1:-1;if(!((target-entry)*s>0&&(entry-stop)*s>0&&(q.account??1000)>0&&(q.riskMode==='cash'?q.riskAmount>0&&q.riskAmount<=(q.account??1000):(q.riskPct??25)>0&&(q.riskPct??25)<=100)&&(q.lotSize??1)>0&&(q.leverage??10000)>=1))return toast('Check entry, target, stop and risk settings.');q.points[1].time=q.points[0].time;q.points[2].time=q.points[0].time;if(q.points[3])q.points[3].price=entry}recordDrawingChange();Object.assign(d,structuredClone(q));if(replay&&!replayPicking)d.replayCreatedAt=displayBars.at(-1)?.time;rememberDrawingStyle(d);drawingDraft=null;save();closeSheet();renderDrawingEdit();scheduleDraw()}
- else if(action==='edit-drawing-more'){openSheet('drawing-more','Drawing actions','<button class="replay-option" data-action="edit-drawing-copy">Duplicate drawing</button><button class="replay-option" data-action="edit-drawing-front">Bring to front</button><button class="replay-option" data-action="edit-drawing-back">Send to back</button><button class="replay-option" data-action="edit-drawing-hide">Hide drawing</button><button class="replay-option" data-action="edit-drawing-objects">Object tree</button>')}
+ else if(action==='edit-drawing-save'){collectDraft();const q=drawingDraft;if(!q||!q.points.every(p=>Number.isFinite(p.price)&&Number.isFinite(p.time)&&p.time>0))return toast('Enter valid price and time.');if(isPosition(q)){const [entry,target,stop]=q.points.map(p=>p.price),s=q.type==='long'?1:-1;if(!((target-entry)*s>0&&(entry-stop)*s>0&&(q.account??1000)>0&&(q.riskMode==='cash'?q.riskAmount>0&&q.riskAmount<=(q.account??1000):(q.riskPct??25)>0&&(q.riskPct??25)<=100)&&(q.lotSize??1)>0&&(q.leverage??10000)>=1))return toast('Check entry, target, stop and risk settings.');if((q.points[0].time!==d.points[0].time||q.points[3]?.time!==d.points[3]?.time)&&!validPositionDuration(q.points,barSeconds()))return toast('Duration end must be at least one chart candle away from entry.');q.points[1].time=q.points[0].time;q.points[2].time=q.points[0].time;if(q.points[3])q.points[3].price=entry}if(JSON.stringify(q)===JSON.stringify(d)){drawingDraft=null;closeSheet();renderDrawingEdit();return}recordDrawingChange();Object.assign(d,structuredClone(q));if(replay&&!replayPicking)d.replayCreatedAt=displayBars.at(-1)?.time;rememberDrawingStyle(d);drawingDraft=null;save();closeSheet();renderDrawingEdit();scheduleDraw()}
+ else if(action==='edit-drawing-reverse'&&isPosition(d)){recordDrawingChange();const e=d.points[0].price;d.type=d.type==='long'?'short':'long';d.points[1].price=2*e-d.points[1].price;d.points[2].price=2*e-d.points[2].price;if(replay&&!replayPicking)d.replayCreatedAt=displayBars.at(-1)?.time;save();closeSheet();renderDrawingEdit();scheduleDraw()}
+ else if(action==='edit-drawing-more'){openSheet('drawing-more','Drawing actions',(isPosition(d)?'<button class="replay-option" data-action="edit-drawing-reverse">Reverse position</button>':'')+'<button class="replay-option" data-action="edit-drawing-copy">Duplicate drawing</button><button class="replay-option" data-action="edit-drawing-front">Bring to front</button><button class="replay-option" data-action="edit-drawing-back">Send to back</button><button class="replay-option" data-action="edit-drawing-hide">Hide drawing</button><button class="replay-option" data-action="edit-drawing-objects">Object tree</button>')}
  else if(action==='edit-drawing-copy'){recordDrawingChange();const copy=structuredClone(d);copy.id=uid();copy.points=copy.points.map(p=>({...p,time:p.time+(duration(state.interval)||60)*3}));drawings().push(copy);selectedDrawingId=copy.id;save();closeSheet();renderDrawingEdit();scheduleDraw()}
  else if(action==='edit-drawing-front'||action==='edit-drawing-back'){recordDrawingChange();const list=drawings();list.splice(list.indexOf(d),1);action==='edit-drawing-front'?list.push(d):list.unshift(d);save();closeSheet();scheduleDraw()}
  else if(action==='edit-drawing-hide'){editRecord(q=>q.hidden=true);closeSheet();clearDrawingSelection()}
@@ -302,7 +333,7 @@ const isPosition=d=>d&&['long','short'].includes(d.type);
 const filledTools=new Set(['rectangle','rotated-rect','triangle','ellipse','circle','parallel','flat-channel','fib-channel','polyline']);
 function defaultDrawingStyle(type){
  const color=type==='rectangle'&&state.drawColor==='#2962ff'?'#9c27b0':isPosition({type})?'#888888':state.drawColor;
- const base={color,width:2,style:'solid',...(filledTools.has(type)?{fillEnabled:true,fillColor:color,fillOpacity:type==='rectangle'?12:10}:{}),...(isPosition({type})?{account:1000,riskPct:25,riskMode:'percent',lotSize:1,leverage:10000,qtyPrecision:'auto',profitColor:'#089981',stopColor:'#f23645',textColor:'#ffffff',fillOpacity:22,priceLabels:true}:{}),...(type==='path'?{finishEnd:'arrow'}:{})};
+ const base={color,width:isPosition({type})?1:2,style:'solid',...(filledTools.has(type)?{fillEnabled:true,fillColor:color,fillOpacity:type==='rectangle'?12:10}:{}),...(isPosition({type})?{account:1000,riskPct:25,riskMode:'percent',lotSize:1,leverage:10000,qtyPrecision:'auto',profitColor:'#089981',stopColor:'#f23645',textColor:'#ffffff',fillOpacity:22,priceLabels:true}:{}),...(type==='path'?{finishEnd:'arrow'}:{})};
  return {...base,...(state.drawingStyles?.[type]||{})};
 }
 function rememberDrawingStyle(d){
@@ -318,8 +349,8 @@ function finishDrawing(d){
  updateTool();scheduleDraw();
 }
 function riskPoints(entry,tool){
- const pos=toXY(entry),scale=chart.priceScale('right').getVisibleRange?.(),span=scale?scale.to-scale.from:Math.abs(entry.price)*.08,dist=Math.max(Math.abs(entry.price)*.001,span*.16),sign=tool==='long'?1:-1,sec=barSeconds(),ts=chart.timeScale(),logical=ts.coordinateToLogical(pos.x),spacing=ts.options().barSpacing||5.5,barsWide=Math.max(5,Math.round(Math.max(70,plotRight()*.15)/Math.max(1,spacing))),right=timeAtLogical(displayBars,logical+barsWide,sec,true);
- return [entry,{time:entry.time,price:entry.price+sign*dist},{time:entry.time,price:entry.price-sign*dist},{time:Math.max(entry.time+sec,right??entry.time+barsWide*sec),price:entry.price}];
+ const tick=drawingTick();entry={...entry,price:roundPriceTick(entry.price,tick)};const pos=toXY(entry),scale=chart.priceScale('right').getVisibleRange?.(),span=scale?scale.to-scale.from:Math.abs(entry.price)*.08,dist=Math.max(tick,roundPriceTick(Math.max(Math.abs(entry.price)*.001,span*.16),tick)),sign=tool==='long'?1:-1,sec=barSeconds(),ts=chart.timeScale(),logical=ts.coordinateToLogical(pos.x),spacing=ts.options().barSpacing||5.5,barsWide=Math.max(5,Math.round(Math.max(70,plotRight()*.15)/Math.max(1,spacing))),right=timeAtLogical(displayBars,logical+barsWide,sec,true);
+ return [entry,{time:entry.time,price:roundPriceTick(entry.price+sign*dist,tick)},{time:entry.time,price:roundPriceTick(entry.price-sign*dist,tick)},{time:Math.max(entry.time+sec,right??entry.time+barsWide*sec),price:entry.price}];
 }
 function ensureRiskWidth(d){if(isPosition(d)&&d.points.length<4){const e=d.points[0],sec=duration(state.interval)||60;d.points.push({time:Math.max(e.time+8*sec,...d.points.map(p=>p.time)),price:e.price});d.points[1].time=e.time;d.points[2].time=e.time}}
 const alignable=new Set(['trend','trend-ray','extended','angle','info-line','arrow','rectangle','rotated-rect','ellipse','circle','parallel','flat-channel','disjoint','fib-fan','fib-circles','price-note','arrow-marker']);
@@ -330,8 +361,10 @@ function alignPoint(p,base,active,type=currentTool){
  const dist=Math.hypot(dx,dy),ang=Math.round(Math.atan2(dy,dx)/(Math.PI/4))*Math.PI/4;return{x:a.x+Math.cos(ang)*dist,y:a.y+Math.sin(ang)*dist};
 }
 function applyEditDrag(e){
- if(!editDrag)return;const {d,handle,original,point,screen}=editDrag,p=xy(e),delta={x:p.x-point.x,y:p.y-point.y};
- if(Math.hypot(delta.x,delta.y)<2&&!editDrag.moved)return;editDrag.moved=true;
+ if(!editDrag)return;const {d,original,point,screen}=editDrag,p=xy(e),delta={x:p.x-point.x,y:p.y-point.y};let handle=editDrag.handle;
+ if(Math.hypot(delta.x,delta.y)<2&&!editDrag.moved)return;
+ if(!editDrag.moved&&isPosition(d)&&handle&&e.pointerType==='touch'){handle=positionTouchHandle(editDrag.handles,point,delta,d.type==='long',18)||handle;editDrag.handle=handle;}
+ editDrag.moved=true;
  if(handle){
   const index=handle.index,raw={x:handle.x+delta.x,y:handle.y+delta.y};
   const base=original[index===0?1:0],aligned=handle.kind==='point'&&!isPosition(d)?alignPoint(raw,base,e.shiftKey,d.type):raw;
@@ -340,20 +373,37 @@ function applyEditDrag(e){
    let adjusted=a;
    if((state.align45||e.shiftKey)&&handle.xIndex!==null&&handle.yIndex!==null){const opp={x:screen[1-handle.xIndex].x,y:screen[1-handle.yIndex].y},dx=raw.x-opp.x,dy=raw.y-opp.y,side=Math.max(Math.abs(dx),Math.abs(dy));adjusted=anchor({x:opp.x+Math.sign(dx||1)*side,y:opp.y+Math.sign(dy||1)*side})||a}
    d.points=resizeBox(original,handle,adjusted);
-  }else if(isPosition(d)){d.points=resizePosition(original,index,a,d.type==='long',barSeconds())}
+  }else if(isPosition(d)){
+   // A duration drag never moves price; a target/stop drag never moves time.
+   // Only an axis actually moved is re-snapped, preserving exact saved values.
+   const axis=anchor({x:index===1||index===2?handle.x:raw.x,y:index===3?handle.y:raw.y},index!==3);if(!axis)return;
+   const unchangedTime=Math.abs(delta.x)<1||index===1||index===2,unchangedPrice=Math.abs(delta.y)<1||index===3;
+   let time=unchangedTime?original[index].time:axis.time;
+   if(!unchangedTime&&(index===0||index===3)){
+    const fixed=original[index===0?3:0],fixedXY=toXY(fixed);
+    if(fixedXY&&Math.abs(time-fixed.time)<barSeconds()){
+     const logical=logicalAtTime(displayBars,fixed.time,barSeconds()),side=Math.sign(raw.x-fixedXY.x)||Math.sign(original[index].time-fixed.time)||1;
+     const next=side<0?Math.ceil(logical)-1:Math.floor(logical)+1;
+     time=timeAtLogical(displayBars,next,barSeconds(),true)??time;
+    }
+   }
+   d.points=resizePosition(original,index,{time,price:unchangedPrice?original[index].price:axis.price},d.type==='long',barSeconds(),drawingTick());
+  }
   else if(handle.kind==='horizontal'){d.points=original.map(q=>({...q,price:a.price}))}
   else if(handle.kind==='vertical'){d.points=original.map(q=>({...q,time:a.time}))}
   else if(handle.kind==='channel-offset'){const q=screen[2];const next=anchor({x:q.x,y:q.y+delta.y},false,false);if(next)d.points=original.map((pt,i)=>i===2?{...pt,price:next.price}:pt)}
   else if(handle.kind==='channel-base-mid'){const q=screen[0],r=screen[1],u=screen[2],off=delta.y;d.points=original.map((pt,i)=>{const x=[q,r,u][i];return anchor({x:x.x,y:x.y+off},false,false)||pt})}
   else{d.points=original.map((pt,i)=>i===index?a:{...pt})}
-  drawAim(toXY(a)||p,a,true);
+  const actual=isPosition(d)?d.points[index]:a;drawAim(toXY(actual)||p,actual,true);
  }else{
   if(d.type==='horizontal')delta.x=0;if(d.type==='vertical')delta.y=0;
   if(e.shiftKey&&d.type!=='horizontal'&&d.type!=='vertical'){if(Math.abs(delta.x)>Math.abs(delta.y))delta.y=0;else delta.x=0}
   // Translate from the original coordinates rather than resnapping each point
   // independently on every frame. Use a whole-bar displacement on the time axis.
   const ts=chart.timeScale(),first=ts.coordinateToLogical(point.x),last=ts.coordinateToLogical(point.x+delta.x),bars=Math.round(last-first);
-  d.points=original.map((q,i)=>{if(!screen[i])return q;const old=logicalAtTime(displayBars,q.time,barSeconds()),time=bars===0?q.time:timeAtLogical(displayBars,old+bars,barSeconds(),false),price=mainSeries.coordinateToPrice(screen[i].y+delta.y);return {time:Number.isFinite(time)?time:q.time,price:Number.isFinite(price)?price:q.price}});
+  const entryPrice=isPosition(d)?mainSeries.coordinateToPrice(screen[0].y+delta.y):null,priceDelta=isPosition(d)&&Number.isFinite(entryPrice)?roundPriceTick(entryPrice-original[0].price,drawingTick()):0;
+  d.points=original.map((q,i)=>{if(!screen[i])return q;const old=logicalAtTime(displayBars,q.time,barSeconds()),time=bars===0?q.time:timeAtLogical(displayBars,old+bars,barSeconds(),false),price=isPosition(d)?Number((q.price+priceDelta).toPrecision(15)):mainSeries.coordinateToPrice(screen[i].y+delta.y);return {...q,time:Number.isFinite(time)?time:q.time,price:Number.isFinite(price)?price:q.price}});
+  if(isPosition(d)){d.points[1].time=d.points[2].time=d.points[0].time;d.points[3].price=d.points[0].price}
   const a=anchor(p,false);if(a)drawAim(p,a,true);
  }
  scheduleDraw();
@@ -362,20 +412,21 @@ let lastDrawingTap=null;
 chartHost.addEventListener('pointerdown',e=>{
  if(!chart||!mainSeries||currentTool!=='crosshair'||replayPicking||e.button>0||e.isPrimary===false||e.target.closest('#mobileFavorites,#drawingEditBar,.price-rail,.chart-gear'))return;
  const p=xy(e);if(p.x<0||p.y<0||p.x>plotRight()||p.y>chartHost.clientHeight-28)return;
- let d=selectedDrawing(),handle=d?closestHandle(drawingHandles(d),p,18):null;
- if(!handle){d=drawingHit(p);if(d){ensureRiskWidth(d);handle=closestHandle(drawingHandles(d),p,15)}}
+ let d=selectedDrawing();if(d&&!drawingVisible(d))d=null;let handle=d?closestHandle(drawingHandles(d),p,18):null;
+ if(!handle){d=drawingHit(p);if(d){ensureRiskWidth(d);handle=isPosition(d)&&d.id!==selectedDrawingId?null:closestHandle(drawingHandles(d),p,15)}}
  if(!d){clearDrawingSelection();return}
  selectedDrawingId=d.id;renderDrawingEdit();scheduleDraw();e.preventDefault();e.stopImmediatePropagation();
  if(d.locked||state.lockDrawings){editDrag=null;return}
- ensureRiskWidth(d);editDrag={d,handle,point:p,screen:d.points.map(toXY),original:structuredClone(d.points),snapshot:structuredClone(drawings()),moved:false,pointerId:e.pointerId};
+ ensureRiskWidth(d);editDrag={d,handle,handles:drawingHandles(d),point:p,screen:d.points.map(toXY),original:structuredClone(d.points),snapshot:structuredClone(drawings()),moved:false,pointerId:e.pointerId};
  syncDrawingViewport();chartHost.setPointerCapture(e.pointerId);
 },{capture:true});
 chartHost.addEventListener('pointermove',e=>{if(!editDrag||e.pointerId!==editDrag.pointerId)return;e.preventDefault();e.stopImmediatePropagation();applyEditDrag(e)},{capture:true});
 chartHost.addEventListener('pointerup',e=>{
  if(!editDrag||e.pointerId!==editDrag.pointerId)return;e.preventDefault();e.stopImmediatePropagation();
+ if(editDrag.moved)applyEditDrag(e);
  const drag=editDrag;editDrag=null;
- if(drag.moved){recordDrawingChange(drag.snapshot);if(replay&&!replayPicking)drag.d.replayCreatedAt=displayBars.at(-1)?.time;save();lastDrawingTap=null}
- else{const now=performance.now();if(lastDrawingTap&&lastDrawingTap.id===drag.d.id&&now-lastDrawingTap.t<340){lastDrawingTap=null;syncDrawingViewport();drawAim(null,null);drawingProperties('Style',true);return}lastDrawingTap={id:drag.d.id,t:now}}
+ if(drag.moved&&JSON.stringify(drag.d.points)!==JSON.stringify(drag.original)){recordDrawingChange(drag.snapshot);if(replay&&!replayPicking)drag.d.replayCreatedAt=displayBars.at(-1)?.time;save();lastDrawingTap=null}
+ else if(!drag.moved){const now=performance.now();if(lastDrawingTap&&lastDrawingTap.id===drag.d.id&&now-lastDrawingTap.t<340){lastDrawingTap=null;syncDrawingViewport();drawAim(null,null);drawingProperties('Style',true);return}lastDrawingTap={id:drag.d.id,t:now}}
  syncDrawingViewport();drawAim(null,null);scheduleDraw();
 },{capture:true});
 chartHost.addEventListener('pointercancel',()=>{if(editDrag){editDrag.d.points=editDrag.original;editDrag=null;syncDrawingViewport();drawAim(null,null);scheduleDraw()}},{capture:true});
@@ -408,7 +459,7 @@ drawCanvas.addEventListener('contextmenu',e=>{if(currentTool!=='crosshair'){e.pr
 drawCanvas.addEventListener('pointerleave',()=>{if(!dragStart){drawAim(null,null);lastPointer=null;scheduleDraw()}});
 
 function drawOne(d,preview=false,renderContext=dctx){const p=d.points.map(toXY).filter(Boolean);if(!p.length)return;const c=renderContext,w=chartHost.clientWidth,h=chartHost.clientHeight,plot=typeof plotRight==='function'?plotRight():w-62,a=p[0],b=p[1]||a,z=p[2]||b,u=p[3]||z,col=safeColor(d.color);c.strokeStyle=col;c.fillStyle=col;c.lineWidth=d.width||2;const dash=d.style==='dashed'?[6,4]:d.style==='dotted'?[2,4]:[];c.setLineDash(dash);const line=(x1,y1,x2,y2)=>{c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke()};const label=(t,x,y)=>{c.font=(d.textSize||11)+'px system-ui';c.fillStyle=d.textColor||col;c.textAlign=d.textAlign||'left';c.fillText(t,x,y);c.textAlign='left'};
- const bubble=(txt,x,y,bg,border=false)=>{const lines=Array.isArray(txt)?txt:[txt];c.font=(d.textSize||11)+'px system-ui';const ww=Math.min(plot-4,Math.max(...lines.map(t=>c.measureText(t).width))+10),hh=lines.length*13+5,xx=Math.max(2,Math.min(plot-ww-2,x-ww/2)),yy=Math.max(2,Math.min(h-30-hh,y));c.fillStyle=bg;c.fillRect(xx,yy,ww,hh);if(border){c.strokeStyle='#ffffff';c.lineWidth=1;c.strokeRect(xx+.5,yy+.5,ww-1,hh-1)}c.fillStyle=d.textColor||'#fff';c.textAlign='center';for(let j=0;j<lines.length;j++)c.fillText(lines[j],xx+ww/2,yy+12+j*13,ww-6);c.textAlign='left';c.lineWidth=d.width||2;c.strokeStyle=col};
+ const bubble=(txt,x,y,bg,border=false)=>{const lines=Array.isArray(txt)?txt:[txt];c.font=(d.textSize||11)+'px system-ui';const ww=Math.min(plot-4,Math.max(...lines.map(t=>c.measureText(t).width))+10),hh=lines.length*13+5,xx=Math.max(2,Math.min(plot-ww-2,x-ww/2)),yy=Math.max(2,Math.min(h-30-hh,y));c.fillStyle=bg;if(typeof c.roundRect==='function'){c.beginPath();c.roundRect(xx,yy,ww,hh,3);c.fill();if(border){c.strokeStyle='#ffffff';c.lineWidth=1;c.stroke()}}else{c.fillRect(xx,yy,ww,hh);if(border){c.strokeStyle='#ffffff';c.lineWidth=1;c.strokeRect(xx+.5,yy+.5,ww-1,hh-1)}}c.fillStyle=d.textColor||'#fff';c.textAlign='center';for(let j=0;j<lines.length;j++)c.fillText(lines[j],xx+ww/2,yy+12+j*13,ww-6);c.textAlign='left';c.lineWidth=d.width||2;c.strokeStyle=col};
  const endArrow=(a,b)=>{const ang=Math.atan2(b.y-a.y,b.x-a.x),l=11;line(b.x,b.y,b.x-l*Math.cos(ang-.45),b.y-l*Math.sin(ang-.45));line(b.x,b.y,b.x-l*Math.cos(ang+.45),b.y-l*Math.sin(ang+.45))};
  const drawExtended=(from,to,extend)=>{let x1=from.x,y1=from.y,x2=to.x,y2=to.y;const dx=to.x-from.x,dy=to.y-from.y;if(Math.abs(dx)<.01){if(extend==='both'){y1=0;y2=h-28}else if(extend==='left')y1=dy<0?h-28:0;else if(extend==='right')y2=dy<0?0:h-28}else{let left=Math.min(from.x,to.x),right=Math.max(from.x,to.x);if(extend==='left'||extend==='both')left=0;if(extend==='right'||extend==='both')right=plot;x1=left;x2=right;y1=from.y+(left-from.x)*dy/dx;y2=from.y+(right-from.x)*dy/dx}line(x1,y1,x2,y2)};
  const statLabel=()=>{const one=d.points[0],two=d.points[1];if(!two)return'';return fmt(two.price-one.price)+'  '+pct(100*(two.price/one.price-1))+' · '+Math.round(Math.abs(two.time-one.time)/60)+'m'};
@@ -458,9 +509,10 @@ function drawOne(d,preview=false,renderContext=dctx){const p=d.points.map(toXY).
  c.strokeStyle=color;line(left,y,right,y);c.font='11px system-ui';c.fillStyle=d.textColor||color;c.textAlign=left>96?'right':'left';c.fillText(level+' ('+fmt(price)+')',left>96?left-5:left+4,y-3);c.textAlign='left';prev=y}c.strokeStyle=col;break
  }
  case'long':case'short':{
- const isLong=d.type==='long',target=p.length>=3?b.y:(isLong?a.y-15:a.y+15),stop=p.length>=3?z.y:2*a.y-target,x=a.x,width=p.length>=4?Math.max(1,u.x-a.x):Math.max(45,Math.abs(b.x-a.x),Math.abs(z.x-a.x)),profitColor=d.profitColor||'#089981',stopColor=d.stopColor||'#f23645';
- c.globalAlpha=(d.fillOpacity??22)/100;c.fillStyle=profitColor;c.fillRect(x,Math.min(a.y,target),width,Math.abs(target-a.y));c.fillStyle=stopColor;c.fillRect(x,Math.min(a.y,stop),width,Math.abs(stop-a.y));c.globalAlpha=1;c.strokeStyle=col;c.lineWidth=1;line(x,a.y,x+width,a.y);
+ const isLong=d.type==='long',target=p.length>=3?b.y:(isLong?a.y-15:a.y+15),stop=p.length>=3?z.y:2*a.y-target,x=p.length>=4?Math.min(a.x,u.x):a.x,width=p.length>=4?Math.max(1,Math.abs(u.x-a.x)):Math.max(45,Math.abs(b.x-a.x),Math.abs(z.x-a.x)),profitColor=d.profitColor||'#089981',stopColor=d.stopColor||'#f23645';
+ c.globalAlpha=(d.fillOpacity??22)/100;c.fillStyle=profitColor;c.fillRect(x,Math.min(a.y,target),width,Math.abs(target-a.y));c.fillStyle=stopColor;c.fillRect(x,Math.min(a.y,stop),width,Math.abs(stop-a.y));c.globalAlpha=1;c.strokeStyle=col;c.lineWidth=d.width||1;line(x,a.y,x+width,a.y);
  const stats=positionDrawingStats(d,displayBars),selectedNow=typeof selectedDrawingId!=='undefined'&&selectedDrawingId===d.id;
+ if((selectedNow||d.alwaysStats)&&stats?.closedAt!==null&&stats?.closedAt!==undefined){const hit=toXY({time:stats.closedAt,price:stats.closedPnL<0?d.points[2].price:d.points[1].price});if(hit){const exit=stats.closedPnL<0?stop:target,startX=Math.max(x,Math.min(x+width,hit.x)),entryX=toXY({time:stats.enteredAt,price:d.points[0].price})?.x??x;c.globalAlpha=.12;c.fillStyle=stats.closedPnL<0?stopColor:profitColor;c.fillRect(Math.min(entryX,startX),Math.min(a.y,exit),Math.abs(startX-entryX),Math.abs(a.y-exit));c.globalAlpha=1;c.strokeStyle=stats.closedPnL<0?stopColor:profitColor;c.lineWidth=1;c.setLineDash([4,4]);line(entryX,a.y,startX,exit);c.setLineDash(dash);c.strokeStyle=col;}}
  if(stats&&(selectedNow||preview||d.alwaysStats)){
   const center=x+width/2,entry=d.points[0].price,precision=d.qtyPrecision==='auto'||d.qtyPrecision===undefined?3:Math.max(0,Math.min(6,Number(d.qtyPrecision))),qty=fmt(stats.qty,precision),risk=stats.risk,rr=Number.isFinite(stats.ratio)?stats.ratio.toFixed(2).replace(/0$/,'').replace(/\.$/,''):'—';
   const pf=typeof drawingPrice==='function'?drawingPrice:fmt,percent=v=>Number.isFinite(v)&&entry?Math.abs(100*v/entry).toFixed(3)+'%':'—',mintick=typeof pricePrecision==='function'?10**(-pricePrecision()):.01,ticks=v=>Math.round(v/mintick).toLocaleString('en-US');
@@ -468,8 +520,9 @@ function drawOne(d,preview=false,renderContext=dctx){const p=d.points.map(toXY).
   const stopText=d.compactStats?'Stop '+pf(risk):'Stop: '+pf(risk)+' ('+percent(risk)+') '+ticks(risk)+', Amount: '+fmt(stats.stopAmount,2);
   bubble(targetText,center,isLong?target-27:target+10,profitColor);
   bubble(stopText,center,isLong?stop+10:stop-27,stopColor);
-  const pnl=stats.openPnL===null?'—':pf(stats.openPnL),centerColor=stats.openPnL!==null&&stats.openPnL<0?stopColor:profitColor;
-  bubble(['Open PnL: '+pnl+', Qty: '+qty,'Risk/reward ratio: '+rr],center,isLong?a.y+8:a.y-39,centerColor,true);
+  const closed=stats.closedPnL!==null&&stats.closedPnL!==undefined,value=closed?stats.closedPnL:stats.openPnL,pnl=value===null?'—':pf(value),centerColor=value!==null&&value<0?stopColor:profitColor;
+  const centerTop=isLong?a.y+10:a.y-43,altTop=isLong?a.y-43:a.y+10,space=isLong?stop-a.y:a.y-stop;
+  bubble([(closed?'Closed':'Open')+' PnL: '+pnl+', Qty: '+qty,'Risk/reward ratio: '+rr],center,space<45?altTop:centerTop,centerColor,true);
  }break
  }
  case'measure':{line(a.x,a.y,b.x,b.y);label(statLabel(),Math.min(a.x,b.x),Math.min(a.y,b.y)-5);break}
@@ -491,7 +544,7 @@ function paintDraw(){
  };
  const marker=(p,color='#2962ff',square=false)=>{
   if(!p)return;dctx.strokeStyle=color;dctx.fillStyle=themeColors().bg;dctx.lineWidth=1.8;dctx.setLineDash([]);dctx.beginPath();
-  if(square)dctx.rect(p.x-5,p.y-5,10,10);else dctx.arc(p.x,p.y,6,0,Math.PI*2);
+  if(square){if(dctx.roundRect)dctx.roundRect(p.x-5,p.y-5,10,10,2);else dctx.rect(p.x-5,p.y-5,10,10)}else dctx.arc(p.x,p.y,6,0,Math.PI*2);
   dctx.fill();dctx.stroke()
  };
  dctx.save();dctx.beginPath();dctx.rect(0,0,plot,Math.max(h-28,0));dctx.clip();
@@ -518,7 +571,8 @@ function paintDraw(){
   const preview=pending.slice(),style=defaultDrawingStyle(currentTool);
   if(lastPointer){if(!pending.length&&dragStart?.pointerType==='mouse'&&Math.hypot((toXY(lastPointer)?.x||0)-dragStart.p.x,(toXY(lastPointer)?.y||0)-dragStart.p.y)>6&&!freePath.has(currentTool)&&!isPosition({type:currentTool}))preview.push(dragStart.a);preview.push(lastPointer)}
   const onePoint=['horizontal','vertical','ray','crossline','price-label','avwap','flag-mark','arrow-up','arrow-down'];
-  if(preview.length>=2||onePoint.includes(currentTool)&&preview.length)drawOne({...style,type:currentTool,points:preview},true);
+  if(isPosition({type:currentTool})&&preview.length){const pos=riskPoints(preview.at(-1),currentTool);drawOne({...style,type:currentTool,points:pos},true);}
+  else if(preview.length>=2||onePoint.includes(currentTool)&&preview.length)drawOne({...style,type:currentTool,points:preview},true);
   if(preview.length>0){const d={type:currentTool,points:preview};drawingHandles(d).forEach(p=>marker(p,'#2962ff',p.square));pending.forEach(p=>{addPrice(p,'#2962ff');addTime(p,'#2962ff')});if(preview.length>1)axisBand(preview)}
  }
  dctx.restore();
@@ -540,7 +594,7 @@ chartHost.addEventListener('pointerup',e=>{if(!replayPicking||!replayDown)return
 function objects(){openSheet('objects','Object tree',section(selected().symbol+' drawings')+(drawings().length?drawings().map(d=>'<div class="result-row"><span style="color:'+safeColor(d.color)+'">'+ico(toolsList.find(t=>t[0]===d.type)?.[2]||'trend')+'</span><div class="result-info"><b>'+esc(toolsList.find(t=>t[0]===d.type)?.[1]||d.type)+'</b><small>'+esc(d.text||fmt(d.points[0]?.price))+'</small></div><button data-objecttoggle="'+esc(d.id)+'">'+(d.hidden?'Show':'Hide')+'</button><button data-objectdelete="'+esc(d.id)+'" class="danger">×</button></div>').join(''):'<div class="empty">No saved drawings for this symbol.</div>')+section('Indicators')+state.indicators.map(s=>'<div class="result-row"><div class="result-info"><b>'+esc(s.name)+'</b><small>Period '+s.period+'</small></div><button data-editstudy="'+esc(s.id)+'">Edit</button><button data-removestudy="'+esc(s.id)+'">×</button></div>').join('')+'<button class="danger wide" data-action="clear-drawings" style="margin-top:14px">Remove all symbol drawings</button>')}
 function dataConnections(){openSheet('data','Data connections','<div class="info-card"><strong>Coinbase Exchange · public market feed</strong><br>Crypto historical candles, exchange quotes, and live ticker trades are fetched from Coinbase’s public APIs. Availability varies by market and region.</div><div class="info-card"><strong>biquote · public indicative market data</strong><br>Gold, silver, USD/NGN and supported forex pairs load automatically without a key. Prices are indicative broker-feed midpoints, not OANDA or FOREX.com quotes. Market-closed prices and historical ranges are labeled; history is limited by the feed. <a href="https://biquote.io/docs/" target="_blank" rel="noopener">Feed documentation</a> · <a href="https://api.biquote.io/terms.html" target="_blank" rel="noopener">Terms</a></div><div class="info-card"><strong>Twelve Data · your authorized API key</strong><br>Connect forex, precious metals, stocks, indices, funds, and other supported instruments. Coverage, real-time entitlements, and redistribution depend on your data plan. Your key is sent only to Twelve Data. A browser-stored key is visible to that browser, so use a restricted personal key, not a server secret.</div>'+field('Twelve Data API key','providerKey','password',apiKey,'autocomplete="off" placeholder="Paste your own market data key"')+'<label class="setting-row"><div><b>Remember key on this device</b><small>Unchecked stores it in this browser session only.</small></div><input type="checkbox" id="rememberKey" '+(localStorage.getItem(keyStore)?'checked':'')+'></label><div class="action-row"><button class="primary" data-action="save-provider">Save connection</button><button class="secondary" data-action="forget-provider">Remove key</button><a class="secondary" href="https://twelvedata.com/" target="_blank" rel="noopener">Provider website ↗</a></div>'+section('Historical data')+'<button class="secondary wide" data-action="import-csv">Import local OHLCV CSV</button><div class="info-card">CSV format: time,open,high,low,close,volume. Time may be UNIX seconds, milliseconds, or ISO date/time. Imported prices are labeled historical and never presented as live.</div><button class="secondary wide" data-action="load-history">Load deeper Coinbase history</button><div class="info-card">Offline mode saves the application shell and a limited recent candle cache. Live data and provider access require an internet connection. No fabricated market feed.</div>','MARKET DATA')}
 function mobileMenu(){openSheet('mobileMenu','Menu','<div class="menu-brand-card"><img src="./assets/icon.svg" alt=""><div><b>GOZIE CHART</b><small>Local workspace · no account</small></div></div>'+[['settings','settings','Settings'],['data','database','Data connections'],['layouts','folder','Chart layouts'],['alerts','bell','Alerts'],['replay','replay','Bar Replay'],['replay-sessions','folder','Replay sessions'],['paper','wallet','Paper trading'],['install','download','Install app'],['backup','save','Backup workspace'],['about','info','About GOZIE CHART']].map(([a,i,t])=>'<button class="replay-option" data-action="'+a+'">'+ico(i)+esc(t)+'<span style="margin-left:auto;color:var(--muted)">›</span></button>').join(''))}
-function settings(){openSheet('settings','Settings','<div class="info-card"><strong>GOZIE CHART</strong> <span class="status-pill live">V0.7</span><br>Independent market workspace. No sign-in required. Preferences, drawings, alerts, and watchlists stay in your browser.</div>'+section('Appearance')+'<div class="setting-row"><div><b>Theme</b><small>Light or dark chart workspace</small></div><select id="themeSelect" class="control"><option value="dark" '+(state.theme==='dark'?'selected':'')+'>Dark</option><option value="light" '+(state.theme==='light'?'selected':'')+'>Light</option></select></div><div class="setting-row"><div><b>Grid lines</b></div><button class="toggle '+(state.grid?'active':'')+'" data-action="toggle-grid" aria-label="Toggle grid"></button></div><div class="setting-row"><div><b>Volume overlay</b></div><button class="toggle '+(state.volume?'active':'')+'" data-action="toggle-volume" aria-label="Toggle volume"></button></div><div class="setting-row"><div><b>Up candle color</b></div><input type="color" id="upColor" value="'+safeColor(state.up)+'"></div><div class="setting-row"><div><b>Down candle color</b></div><input type="color" id="downColor" value="'+safeColor(state.down)+'"></div>'+'<div class="setting-row"><div><b>Show favorite drawing tools</b></div><button class="toggle '+(state.showFavorites?'active':'')+'" data-action="toggle-favorites" aria-label="Toggle favorite tools"></button></div><div class="setting-row"><div><b>Show OHLC values on mobile</b></div><button class="toggle '+(state.showOHLC?'active':'')+'" data-action="toggle-ohlc" aria-label="Toggle OHLC"></button></div>'+section('Application')+'<div class="tile-grid">'+tile('Install app','download','install')+tile('Data connections','database','data')+tile('Saved layouts','folder','layouts')+tile('Backup','save','backup')+tile('Restore','upload','restore')+tile('About','info','about')+'</div><div class="action-row"><button class="danger" data-action="reset-workspace">Reset workspace</button></div>','LOCAL WORKSPACE');$('themeSelect').addEventListener('change',e=>setTheme(e.target.value));$('upColor').addEventListener('input',e=>{state.up=e.target.value;save();renderChart(false)});$('downColor').addEventListener('input',e=>{state.down=e.target.value;save();renderChart(false)})}
+function settings(){openSheet('settings','Settings','<div class="info-card"><strong>GOZIE CHART</strong> <span class="status-pill live">V0.8</span><br>Independent market workspace. No sign-in required. Preferences, drawings, alerts, and watchlists stay in your browser.</div>'+section('Appearance')+'<div class="setting-row"><div><b>Theme</b><small>Light or dark chart workspace</small></div><select id="themeSelect" class="control"><option value="dark" '+(state.theme==='dark'?'selected':'')+'>Dark</option><option value="light" '+(state.theme==='light'?'selected':'')+'>Light</option></select></div><div class="setting-row"><div><b>Grid lines</b></div><button class="toggle '+(state.grid?'active':'')+'" data-action="toggle-grid" aria-label="Toggle grid"></button></div><div class="setting-row"><div><b>Volume overlay</b></div><button class="toggle '+(state.volume?'active':'')+'" data-action="toggle-volume" aria-label="Toggle volume"></button></div><div class="setting-row"><div><b>Up candle color</b></div><input type="color" id="upColor" value="'+safeColor(state.up)+'"></div><div class="setting-row"><div><b>Down candle color</b></div><input type="color" id="downColor" value="'+safeColor(state.down)+'"></div>'+'<div class="setting-row"><div><b>Show favorite drawing tools</b></div><button class="toggle '+(state.showFavorites?'active':'')+'" data-action="toggle-favorites" aria-label="Toggle favorite tools"></button></div><div class="setting-row"><div><b>Show OHLC values on mobile</b></div><button class="toggle '+(state.showOHLC?'active':'')+'" data-action="toggle-ohlc" aria-label="Toggle OHLC"></button></div>'+section('Application')+'<div class="tile-grid">'+tile('Install app','download','install')+tile('Data connections','database','data')+tile('Saved layouts','folder','layouts')+tile('Backup','save','backup')+tile('Restore','upload','restore')+tile('About','info','about')+'</div><div class="action-row"><button class="danger" data-action="reset-workspace">Reset workspace</button></div>','LOCAL WORKSPACE');$('themeSelect').addEventListener('change',e=>setTheme(e.target.value));$('upColor').addEventListener('input',e=>{state.up=e.target.value;save();renderChart(false)});$('downColor').addEventListener('input',e=>{state.down=e.target.value;save();renderChart(false)})}
 let watchContextId=null,watchPress=null,watchHoldTimer=null,blockWatchClickUntil=0,insertWatchAfter=null;
 const contextRow=(action,label,icon,extra='')=>'<button class="context-row '+extra+'" data-action="'+action+'"><span>'+esc(label)+'</span>'+ico(icon)+'</button>';
 function contextPosition(y=70){const top=Math.max(6,Math.min(y,innerHeight-430));$('sheet').style.setProperty('--context-top',top+'px');$('sheet').style.setProperty('--context-left','14px')}
